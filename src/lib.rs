@@ -1,0 +1,15 @@
+pub mod ai;
+pub mod avatars;
+pub mod badges;
+pub mod board_view;
+pub mod engine;
+pub mod game;
+pub mod hardware;
+pub mod import;
+pub mod net;
+pub mod openings;
+pub mod pgn;
+pub mod pieces;
+pub mod review;
+pub mod sound;
+pub mod theme;

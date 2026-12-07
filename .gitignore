@@ -1,0 +1,6 @@
+/target/
+/engines/
+/exports/
+assets/ai_config.json
+assets/recent_users.json
+*.pdb

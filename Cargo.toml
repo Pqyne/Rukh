@@ -1,0 +1,41 @@
+[package]
+name = "rukh"
+version = "0.1.0"
+edition = "2021"
+description = "Rukh - lightweight offline chess game analyzer"
+default-run = "rukh"
+
+[lib]
+name = "rukh"
+path = "src/lib.rs"
+
+[[bin]]
+name = "rukh"
+path = "src/main.rs"
+
+[[bin]]
+name = "rukh_cli"
+path = "src/bin/rukh_cli.rs"
+
+[dependencies]
+eframe = "0.31"
+shakmaty = "0.27"
+resvg = "0.45"
+ureq = { version = "2", features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+rodio = "0.20"
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+panic = "unwind"
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2

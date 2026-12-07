@@ -1,0 +1,263 @@
+//! Background job runners: live analysis (one persistent engine) and the
+//! parallel review pool (one engine instance per worker thread).
+
+use super::{lite::LiteEngine, EngineChoice, Limits, PvLine, Score, SearchInfo};
+use shakmaty::{Chess, Move, Position};
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::{Arc, Mutex};
+
+// ---------------------------------------------------------------- live ----
+
+enum LiveCmd {
+    Analyze {
+        job: u64,
+        pos: Chess,
+        history: Vec<u64>,
+        limits: Limits,
+        multipv: usize,
+        stop: Arc<AtomicBool>,
+    },
+}
+
+pub enum LiveEvent {
+    Info { job: u64, info: SearchInfo },
+    Done { job: u64, lines: Vec<PvLine> },
+    Error { job: u64, msg: String },
+    EngineName(String),
+}
+
+pub struct LiveWorker {
+    tx: Option<Sender<LiveCmd>>,
+    pub rx: Receiver<LiveEvent>,
+    current_stop: Option<Arc<AtomicBool>>,
+    next_job: u64,
+    pub current_job: u64,
+    pub choice: EngineChoice,
+}
+
+impl LiveWorker {
+    pub fn spawn(choice: EngineChoice, threads: usize, hash_mb: usize) -> Self {
+        let (tx, cmd_rx) = mpsc::channel::<LiveCmd>();
+        let (ev_tx, rx) = mpsc::channel::<LiveEvent>();
+        let c2 = choice.clone();
+        std::thread::Builder::new()
+            .name("live-analysis".into())
+            .spawn(move || live_thread(c2, threads, hash_mb, cmd_rx, ev_tx))
+            .expect("spawn live thread");
+        LiveWorker { tx: Some(tx), rx, current_stop: None, next_job: 1, current_job: 0, choice }
+    }
+
+    pub fn analyze(&mut self, pos: &Chess, history: Vec<u64>, limits: Limits, multipv: usize) -> u64 {
+        self.stop();
+        let job = self.next_job;
+        self.next_job += 1;
+        self.current_job = job;
+        let stop = Arc::new(AtomicBool::new(false));
+        self.current_stop = Some(stop.clone());
+        if let Some(tx) = &self.tx {
+            let _ = tx.send(LiveCmd::Analyze { job, pos: pos.clone(), history, limits, multipv, stop });
+        }
+        job
+    }
+
+    pub fn stop(&mut self) {
+        if let Some(s) = self.current_stop.take() {
+            s.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+impl Drop for LiveWorker {
+    fn drop(&mut self) {
+        self.stop();
+        self.tx.take();
+    }
+}
+
+fn live_thread(choice: EngineChoice, threads: usize, hash_mb: usize, cmd_rx: Receiver<LiveCmd>, ev: Sender<LiveEvent>) {
+    let mut engine: Option<Box<dyn super::Analyzer>> = None;
+    while let Ok(mut cmd) = cmd_rx.recv() {
+        // Skip stale requests: only the newest one matters.
+        while let Ok(newer) = cmd_rx.try_recv() {
+            cmd = newer;
+        }
+        let LiveCmd::Analyze { job, pos, history, limits, multipv, stop } = cmd;
+        if stop.load(Ordering::Relaxed) {
+            continue;
+        }
+        if engine.is_none() {
+            match choice.create(threads, hash_mb) {
+                Ok(e) => {
+                    let _ = ev.send(LiveEvent::EngineName(e.name()));
+                    engine = Some(e);
+                }
+                Err(msg) => {
+                    let _ = ev.send(LiveEvent::Error { job, msg });
+                    continue;
+                }
+            }
+        }
+        let eng = engine.as_mut().unwrap();
+        let ev2 = ev.clone();
+        let mut on_info = |info: &SearchInfo| {
+            let _ = ev2.send(LiveEvent::Info { job, info: info.clone() });
+        };
+        match eng.analyze(&pos, &history, &limits, multipv, &stop, &mut on_info) {
+            Ok(lines) => {
+                let _ = ev.send(LiveEvent::Done { job, lines });
+            }
+            Err(msg) => {
+                let _ = ev.send(LiveEvent::Error { job, msg });
+                engine = None; // restart engine next time
+            }
+        }
+    }
+}
+
+// -------------------------------------------------------------- review ----
+
+#[derive(Clone)]
+pub struct ReviewTask {
+    pub index: usize,
+    pub pos: Chess,
+    pub history: Vec<u64>,
+}
+
+pub enum ReviewEvent {
+    Result { index: usize, lines: Vec<PvLine> },
+    Error(String),
+    Finished,
+}
+
+pub struct ReviewRunner {
+    pub rx: Receiver<ReviewEvent>,
+    cancel: Arc<AtomicBool>,
+    pub total: usize,
+    pub done: usize,
+    pub workers: usize,
+    pub started: std::time::Instant,
+}
+
+impl ReviewRunner {
+    /// Splits the game into small contiguous chunks; each worker analyses a chunk
+    /// backwards (later positions first) so its hash table helps earlier positions.
+    pub fn start(
+        choice: EngineChoice,
+        workers: usize,
+        hash_mb: usize,
+        tasks: Vec<ReviewTask>,
+        limits: Limits,
+        multipv: usize,
+    ) -> Self {
+        let total = tasks.len();
+        let workers = workers.clamp(1, total.max(1));
+        let chunk = 4usize;
+        let mut queue: VecDeque<Vec<ReviewTask>> = VecDeque::new();
+        for c in tasks.chunks(chunk) {
+            let mut v = c.to_vec();
+            v.reverse();
+            queue.push_back(v);
+        }
+        let queue = Arc::new(Mutex::new(queue));
+        let cancel = Arc::new(AtomicBool::new(false));
+        let alive = Arc::new(AtomicUsize::new(workers));
+        let (tx, rx) = mpsc::channel();
+        for w in 0..workers {
+            let queue = queue.clone();
+            let cancel = cancel.clone();
+            let alive = alive.clone();
+            let tx = tx.clone();
+            let choice = choice.clone();
+            let limits = limits.clone();
+            std::thread::Builder::new()
+                .name(format!("review-{w}"))
+                .spawn(move || {
+                    match choice.create(1, hash_mb) {
+                        Ok(mut eng) => {
+                            let mut sink = |_: &SearchInfo| {};
+                            'outer: loop {
+                                let next = queue.lock().unwrap().pop_front();
+                                let Some(chunk) = next else { break };
+                                for t in chunk {
+                                    if cancel.load(Ordering::Relaxed) {
+                                        break 'outer;
+                                    }
+                                    let lines = if t.pos.is_game_over() {
+                                        Ok(vec![terminal_line(&t.pos)])
+                                    } else {
+                                        eng.analyze(&t.pos, &t.history, &limits, multipv, &cancel, &mut sink)
+                                    };
+                                    match lines {
+                                        Ok(lines) => {
+                                            let _ = tx.send(ReviewEvent::Result { index: t.index, lines });
+                                        }
+                                        Err(e) => {
+                                            let _ = tx.send(ReviewEvent::Error(e));
+                                            break 'outer;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Err(e) => {
+                            let _ = tx.send(ReviewEvent::Error(e));
+                        }
+                    }
+                    if alive.fetch_sub(1, Ordering::SeqCst) == 1 {
+                        let _ = tx.send(ReviewEvent::Finished);
+                    }
+                })
+                .expect("spawn review worker");
+        }
+        ReviewRunner { rx, cancel, total, done: 0, workers, started: std::time::Instant::now() }
+    }
+
+    pub fn cancel(&self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+impl Drop for ReviewRunner {
+    fn drop(&mut self) {
+        self.cancel();
+    }
+}
+
+pub fn terminal_line(pos: &Chess) -> PvLine {
+    let score = if pos.is_checkmate() { Score::Mate(0) } else { Score::Cp(0) };
+    PvLine { score, depth: 0, pv: vec![] }
+}
+
+// -------------------------------------------------------------- threat ----
+
+pub struct ThreatResult {
+    pub key: u64,
+    pub mv: Option<Move>,
+    pub score: Option<Score>,
+}
+
+/// "What does the opponent threaten?" - search the position with the turn
+/// passed to the opponent, using the built-in engine on a short time budget.
+pub fn spawn_threat(pos: Chess, key: u64) -> Receiver<ThreatResult> {
+    let (tx, rx) = mpsc::channel();
+    std::thread::spawn(move || {
+        let res = match pos.clone().swap_turn() {
+            Ok(swapped) => {
+                let mut eng = LiteEngine::new(8);
+                let stop = AtomicBool::new(false);
+                let lines = eng.search(&swapped, &[], &Limits::depth(8).with_movetime(250), 1, &stop, &mut |_| {});
+                let first = lines.into_iter().next();
+                ThreatResult {
+                    key,
+                    mv: first.as_ref().and_then(|l| l.pv.first().cloned()),
+                    score: first.map(|l| l.score),
+                }
+            }
+            Err(_) => ThreatResult { key, mv: None, score: None },
+        };
+        let _ = tx.send(res);
+    });
+    rx
+}

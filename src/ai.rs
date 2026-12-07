@@ -1,0 +1,127 @@
+//! Groq LLM integration for natural-language chess move & game explanations.
+
+use crate::net;
+use serde::{Deserialize, Serialize};
+use std::path::PathBuf;
+
+pub const GROQ_URL: &str = "https://api.groq.com/openai/v1/chat/completions";
+
+pub const GROQ_MODELS: &[&str] = &[
+    "openai/gpt-oss-120b",
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant",
+    "gemma2-9b-it",
+];
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct AiConfig {
+    pub api_key: String,
+    pub model: String,
+}
+
+impl Default for AiConfig {
+    fn default() -> Self {
+        AiConfig {
+            api_key: String::new(),
+            model: GROQ_MODELS[0].to_string(),
+        }
+    }
+}
+
+impl AiConfig {
+    fn path() -> PathBuf {
+        PathBuf::from("assets/ai_config.json")
+    }
+
+    pub fn load() -> Self {
+        std::fs::read_to_string(Self::path())
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn save(&self) {
+        if let Some(p) = Self::path().parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::write(Self::path(), json);
+        }
+    }
+}
+
+use shakmaty::{Chess, Color, Position};
+
+pub fn board_pieces_summary(pos: &Chess) -> String {
+    let board = pos.board();
+    let mut w = Vec::new();
+    let mut b = Vec::new();
+    for (sq, piece) in board.iter() {
+        let s = format!("{}{}", piece.role.upper_char(), sq);
+        if piece.color == Color::White {
+            w.push(s);
+        } else {
+            b.push(s);
+        }
+    }
+    format!("White pieces: [{}] | Black pieces: [{}]", w.join(", "), b.join(", "))
+}
+
+pub fn explain_move(
+    cfg: &AiConfig,
+    fen: &str,
+    pieces_summary: &str,
+    played_san: Option<&str>,
+    class_label: Option<&str>,
+    eval_str: &str,
+    best_san: Option<&str>,
+    reason: Option<&str>,
+) -> Result<String, String> {
+    let key = cfg.api_key.trim();
+    if key.is_empty() {
+        return Err("Enter your Groq API key in Settings first.".into());
+    }
+
+    let prompt = format!(
+        "Position FEN: {fen}\n\
+         Board layout: {pieces_summary}\n\
+         Played move: {} (Classification: {})\n\
+         Engine Eval: {eval_str}\n\
+         Best move: {}\n\
+         Technical note: {}\n\
+         Speak as Rukh (the wise chess rook) in 2-3 short, punchy sentences explaining why this move is good or bad based on the exact pieces on the board.",
+        played_san.unwrap_or("None"),
+        class_label.unwrap_or("N/A"),
+        best_san.unwrap_or("N/A"),
+        reason.unwrap_or("N/A")
+    );
+
+    let body = serde_json::json!({
+        "model": cfg.model,
+        "messages": [
+            { "role": "system", "content": "You are Rukh, an ancient wise chess rook speaking directly to the player. Be concise (2-3 sentences max), sharp, and accurate to the exact board pieces given." },
+            { "role": "user", "content": prompt }
+        ],
+        "temperature": 0.35,
+        "max_tokens": 180
+    });
+
+    let resp = net::agent()
+        .post(GROQ_URL)
+        .set("Authorization", &format!("Bearer {key}"))
+        .set("Content-Type", "application/json")
+        .send_json(body)
+        .map_err(|e| format!("Groq API error: {e}"))?;
+
+    let v: serde_json::Value = resp
+        .into_json()
+        .map_err(|e| format!("Invalid Groq JSON: {e}"))?;
+    let text = v
+        .get("choices")
+        .and_then(|c| c.get(0))
+        .and_then(|c| c.get("message"))
+        .and_then(|m| m.get("content"))
+        .and_then(|s| s.as_str())
+        .ok_or("Empty response from Groq")?;
+    Ok(text.trim().to_string())
+}
