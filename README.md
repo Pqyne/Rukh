@@ -1,5 +1,7 @@
 # Rukh - Offline Chess Analyzer (Rust)
 
+![Rukh Preview](assets/preview.png)
+
 Lightweight desktop chess analyzer built with `eframe/egui`, `shakmaty`, and `resvg`.
 
 ## Features
