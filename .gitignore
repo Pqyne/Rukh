@@ -1,4 +1,5 @@
 /target/
+/dist/
 /engines/
 /exports/
 assets/ai_config.json
