@@ -12,10 +12,6 @@ Lightweight desktop chess analyzer built with `eframe/egui`, `shakmaty`, and `re
 - Large, crisp SVG piece sets downloaded from Lichess and rasterized at exact square DPI, plus 7 board themes.
 - Unique tools: **Control Heatmap**, **Opponent Threat Arrow**, **Sharpness / Only-Move (!)** detector, and **Time-Trouble** error correlation.
 
-## Run (Windows)
-- Double-click `run_rukh.bat` to launch the app.
-- Double-click `build_release.bat` to compile the optimized release binary.
-- Double-click `bench_engine.bat` to benchmark the built-in engine.
 
 ## Attributions
 - Chess piece SVG sets (`cburnett`, `merida`, `california`, etc.) are fetched from [lichess-org/lila](https://github.com/lichess-org/lila) (CC BY-SA / respective piece licenses).
