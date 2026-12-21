@@ -1,4 +1,4 @@
-//! Main egui application: board + eval bar + analysis/review panels + import/engine modals.
+﻿//! Main egui application: board + eval bar + analysis/review panels + import/engine modals.
 
 use rukh::ai::{board_pieces_summary, explain_move, AiConfig, GROQ_MODELS};
 use rukh::avatars::AvatarCache;
@@ -8,6 +8,7 @@ use rukh::engine::jobs::{LiveEvent, LiveWorker, ReviewEvent, ReviewRunner, Revie
 use rukh::engine::{hash_position, stockfish_dl, EngineChoice, Limits, PvLine};
 use rukh::game::{move_squares, GameRecord};
 use rukh::hardware::HardwareProfile;
+use rukh::history::ReviewHistory;
 use rukh::import::{chesscom, import_url_or_pgn, lichess, ImportedSummary};
 use rukh::openings::OpeningBook;
 use rukh::pieces::{PieceAtlas, PIECE_SETS};
@@ -168,6 +169,7 @@ pub struct RukhApp {
     manual_outcome: Option<(&'static str, Color32, &'static str)>,
     show_review_picker: bool,
     show_missed_best: bool,
+    premove_queue: Vec<Move>,
     analysis_mode: bool,
     right_tab: RightTab,
     show_import: bool,
@@ -180,6 +182,8 @@ pub struct RukhApp {
     recent_users: RecentUsers,
 
     show_settings: bool,
+    show_history: bool,
+    review_history: ReviewHistory,
     ai_cfg: AiConfig,
     ai_rx: Option<Receiver<(usize, Result<String, String>)>>,
     ai_reply: Option<String>,
@@ -314,6 +318,7 @@ impl RukhApp {
             manual_outcome: None,
             show_review_picker: false,
             show_missed_best: false,
+            premove_queue: Vec::new(),
             analysis_mode: false,
             right_tab: RightTab::Moves,
             show_import: false,
@@ -325,6 +330,8 @@ impl RukhApp {
             import_rx: None,
             recent_users: RecentUsers::load(),
             show_settings: false,
+            show_history: false,
+            review_history: ReviewHistory::load(),
             ai_cfg: AiConfig::load(),
             ai_rx: None,
             ai_reply: None,
@@ -391,7 +398,7 @@ impl RukhApp {
             if self.show_threat {
                 self.trigger_threat();
             }
-            if self.ai_auto_explain && self.review_engine_label.is_some() && clamped > 0 {
+            if self.ai_auto_explain && clamped > 0 {
                 self.request_ai_explain(clamped);
             }
         }
@@ -432,12 +439,30 @@ impl RukhApp {
             .map(|l| l.score.display())
             .or_else(|| self.review.white_score_at(&self.game, target_ply).map(|s| s.display()))
             .unwrap_or_else(|| "0.00".into());
+        let mover_color = if target_ply > 0 {
+            if self
+                .game
+                .positions
+                .get(target_ply - 1)
+                .map(|p| p.turn() == Color::White)
+                .unwrap_or(pos.turn() == Color::Black)
+            {
+                "White"
+            } else {
+                "Black"
+            }
+        } else if pos.turn() == Color::White {
+            "White"
+        } else {
+            "Black"
+        };
         let (tx, rx) = mpsc::channel();
         std::thread::spawn(move || {
             let res = explain_move(
                 &cfg,
                 &fen,
                 &pieces,
+                mover_color,
                 played_san.as_deref(),
                 ev.as_ref().map(|e| e.class.label()),
                 &eval_str,
@@ -480,6 +505,86 @@ impl RukhApp {
         self.engine_move_rx = Some(rx);
     }
 
+    /// Stores current live lines for the current ply only when deep enough and not shallower
+    /// than what is already stored (keeps move grades stable instead of flickering).
+    fn store_live_lines_stable(&mut self) {
+        let n = self.game.len();
+        if self.review.positions.len() < n + 1 {
+            self.review.positions.resize(n + 1, None);
+        }
+        if self.review.moves.len() < n {
+            self.review.moves.resize(n, None);
+        }
+        if self.ply >= self.review.positions.len() {
+            return;
+        }
+        let new_depth = self.live_lines.first().map(|l| l.depth).unwrap_or(0);
+        let old_depth = self.review.positions[self.ply]
+            .as_ref()
+            .and_then(|v| v.first())
+            .map(|l| l.depth)
+            .unwrap_or(0);
+        if new_depth >= 10 && new_depth >= old_depth {
+            self.review.positions[self.ply] = Some(self.live_lines.clone());
+        }
+    }
+
+    /// Smart Analysis grades only the player's own moves, never the engine's.
+    fn strip_engine_moves(&mut self) {
+        let Some(human) = self.play_vs_engine else { return };
+        for i in 0..self.game.len().min(self.review.moves.len()) {
+            if self.game.positions[i].turn() != human {
+                self.review.moves[i] = None;
+            }
+        }
+    }
+
+    fn live_review_update(&mut self) {
+        self.store_live_lines_stable();
+        self.review.recompute(&self.game, &self.book);
+        self.strip_engine_moves();
+    }
+
+    /// Appends a move to the live game. In Smart Analysis the review is kept (not wiped)
+    /// so every played move gets its classification badge live.
+    fn commit_live_move(&mut self, m: Move) {
+        if self.play_vs_engine.is_some() && self.analysis_mode {
+            let n = self.game.len();
+            if self.review.positions.len() < n + 1 {
+                self.review.positions.resize(n + 1, None);
+            }
+            if self.review.moves.len() < n {
+                self.review.moves.resize(n, None);
+            }
+            self.store_live_lines_stable();
+            // Pre-evaluated candidates: if the played move is one of the analysed top lines,
+            // its score is already known, so grade it instantly without re-searching.
+            let seed: Option<PvLine> = self
+                .live_lines
+                .iter()
+                .find(|l| l.pv.first() == Some(&m) && l.depth >= 10)
+                .map(|l| PvLine {
+                    score: l.score.negate(),
+                    depth: l.depth,
+                    pv: l.pv.iter().skip(1).cloned().collect(),
+                });
+            self.game.push_move(m);
+            let n2 = self.game.len();
+            self.review.positions.resize(n2 + 1, None);
+            self.review.moves.resize(n2, None);
+            if let Some(s) = seed {
+                if self.review.positions[n2].is_none() {
+                    self.review.positions[n2] = Some(vec![s]);
+                }
+            }
+            self.review.recompute(&self.game, &self.book);
+            self.strip_engine_moves();
+        } else {
+            self.game.push_move(m);
+            self.review = GameReview::empty(self.game.len());
+        }
+    }
+
     fn play_user_move(&mut self, m: Move) {
         // If we are in mainline and the user plays the exact mainline move, advance mainline.
         if self.explore.is_none() && self.ply < self.game.len() && self.game.moves[self.ply] == m {
@@ -487,8 +592,7 @@ impl RukhApp {
             return;
         }
         if self.explore.is_none() && self.ply == self.game.len() && self.game.source == rukh::game::GameSource::Free {
-            self.game.push_move(m.clone());
-            self.review = GameReview::empty(self.game.len());
+            self.commit_live_move(m.clone());
             self.ply += 1;
             self.play_move_sound(&self.game.positions[self.ply], &m);
             if self.game.positions[self.ply].is_game_over() && self.play_vs_engine.is_some() {
@@ -496,6 +600,9 @@ impl RukhApp {
             }
             self.trigger_live();
             self.maybe_trigger_engine_move();
+            if self.ai_auto_explain {
+                self.request_ai_explain(self.ply);
+            }
             return;
         }
         // Otherwise create/extend temporary exploration branch.
@@ -532,6 +639,9 @@ impl RukhApp {
         self.trigger_live();
         if self.show_threat {
             self.trigger_threat();
+        }
+        if self.ai_auto_explain {
+            self.request_ai_explain(eply + 1);
         }
     }
 
@@ -588,7 +698,14 @@ impl RukhApp {
         let pos = self.active_pos().clone();
         let hist = self.active_history();
         let limits = Limits::infinite();
-        let mpv = if self.explore.is_some() { self.multipv.max(2) } else { self.multipv };
+        let smart = self.play_vs_engine.is_some() && self.analysis_mode;
+        let mpv = if smart {
+            10
+        } else if self.explore.is_some() {
+            self.multipv.max(2)
+        } else {
+            self.multipv
+        };
         self.live.analyze(&pos, hist, limits, mpv);
     }
 
@@ -686,12 +803,14 @@ impl RukhApp {
                         depth: info.depth,
                         pv: info.pv,
                     };
-                    if info.depth >= 6 {
+                    if info.depth >= 1 {
                         if let (Some((eply, eg)), Some(er)) = (&self.explore, &mut self.explore_review) {
                             if *eply < er.positions.len() {
                                 er.positions[*eply] = Some(self.live_lines.clone());
                                 er.recompute(eg, &self.book);
                             }
+                        } else if self.play_vs_engine.is_some() && self.analysis_mode {
+                            self.live_review_update();
                         }
                     }
                     need_repaint = true;
@@ -703,6 +822,8 @@ impl RukhApp {
                             er.positions[*eply] = Some(self.live_lines.clone());
                             er.recompute(eg, &self.book);
                         }
+                    } else if self.play_vs_engine.is_some() && self.analysis_mode {
+                        self.live_review_update();
                     }
                     need_repaint = true;
                 }
@@ -716,6 +837,7 @@ impl RukhApp {
 
         // Review runner events.
         let mut finished = false;
+        let mut latest_ply: Option<usize> = None;
         if let Some(runner) = &mut self.review_runner {
             let mut updated = false;
             while let Ok(ev) = runner.rx.try_recv() {
@@ -725,6 +847,7 @@ impl RukhApp {
                             self.review.positions[index] = Some(lines);
                         }
                         runner.done += 1;
+                        latest_ply = Some(index);
                         updated = true;
                     }
                     ReviewEvent::Error(e) => {
@@ -746,8 +869,29 @@ impl RukhApp {
                 need_repaint = true;
             }
         }
+        if let Some(_idx) = latest_ply {
+            if !finished {
+                let mut seq = 0usize;
+                while seq < self.review.positions.len() && self.review.positions[seq].is_some() {
+                    seq += 1;
+                }
+                let target = seq.saturating_sub(1).min(self.game.len());
+                if target > self.ply {
+                    self.goto_ply(target);
+                }
+            }
+        }
         if finished {
             self.review_runner = None;
+            let eng_label = self
+                .review_engine_label
+                .clone()
+                .unwrap_or_else(|| self.engine_choice.label());
+            self.review_history.record(&self.game, &self.review, &eng_label);
+            self.goto_ply(0);
+            if self.ai_auto_explain && self.ply > 0 {
+                self.request_ai_explain(self.ply);
+            }
         }
 
         // Groq AI explanation response.
@@ -755,11 +899,14 @@ impl RukhApp {
             if let Ok((p, res)) = rx.try_recv() {
                 self.ai_rx = None;
                 match res {
-                    Ok(txt) => {
+                    Ok(txt) if !txt.trim().is_empty() => {
                         self.ai_reply = Some(txt.clone());
                         if p > 0 {
                             self.ai_move_notes.insert(p, txt);
                         }
+                    }
+                    Ok(_) => {
+                        self.ai_reply = Some("Rukh had no comment for this move.".into());
                     }
                     Err(e) => {
                         self.ai_reply = Some(format!("AI Error: {e}"));
@@ -787,14 +934,21 @@ impl RukhApp {
                 let now = ctx.input(|i| i.time);
                 if let Some(m) = mv_opt {
                     if self.explore.is_none() && self.ply == self.game.len() {
-                        self.game.push_move(m.clone());
-                        self.review = GameReview::empty(self.game.len());
+                        self.commit_live_move(m.clone());
                         self.ply += 1;
                         self.play_move_sound(&self.game.positions[self.ply], &m);
                         if self.game.positions[self.ply].is_game_over() && (self.play_vs_engine.is_some() || self.engine_match.is_some()) {
                             self.show_game_over = true;
                         }
                         self.trigger_live();
+                        if !self.premove_queue.is_empty() && !self.game.positions[self.ply].is_game_over() {
+                            let pm = self.premove_queue.remove(0);
+                            if self.game.positions[self.ply].is_legal(&pm) {
+                                self.play_user_move(pm);
+                            } else {
+                                self.premove_queue.clear();
+                            }
+                        }
                     }
                 }
                 if let Some(em) = &mut self.engine_match {
@@ -865,12 +1019,20 @@ impl RukhApp {
                 match res {
                     Ok(list) => {
                         if list.len() == 1 {
+                            let g = list[0].game.clone();
+                            let searched = self.import_user.trim().to_lowercase();
+                            let flip_to_black = !searched.is_empty()
+                                && g.headers
+                                    .iter()
+                                    .any(|(k, v)| k.eq_ignore_ascii_case("Black") && v.trim().to_lowercase() == searched);
                             self.play_vs_engine = None;
                             self.set_analysis_mode(false);
-                            self.load_game(list[0].game.clone());
+                            self.load_game(g);
+                            self.flipped = flip_to_black;
                             self.screen = Screen::Workspace;
                             self.show_import = false;
                             self.import_results.clear();
+                            self.start_review();
                         } else {
                             self.import_results = list;
                         }
@@ -912,6 +1074,7 @@ impl RukhApp {
                 self.replay_playing = false;
                 self.replay_next_at = None;
                 self.replay_step_start = None;
+                self.maybe_trigger_engine_move();
             } else {
                 let due = self.replay_next_at.unwrap_or(now);
                 if now >= due {
@@ -925,6 +1088,7 @@ impl RukhApp {
                         self.replay_playing = false;
                         self.replay_next_at = None;
                         self.replay_step_start = None;
+                        self.maybe_trigger_engine_move();
                     }
                     need_repaint = true;
                 }
@@ -957,7 +1121,7 @@ impl RukhApp {
         }
         if forward {
             for i in self.ply..n {
-                if let Some(ev) = &self.review.moves[i] {
+                if let Some(ev) = self.review.moves.get(i).and_then(|o| o.as_ref()) {
                     if ev.class.is_bad() || matches!(ev.class, MoveClass::Brilliant | MoveClass::Great) {
                         self.goto_ply(i + 1);
                         return;
@@ -966,7 +1130,7 @@ impl RukhApp {
             }
         } else if self.ply > 1 {
             for i in (0..self.ply - 1).rev() {
-                if let Some(ev) = &self.review.moves[i] {
+                if let Some(ev) = self.review.moves.get(i).and_then(|o| o.as_ref()) {
                     if ev.class.is_bad() || matches!(ev.class, MoveClass::Brilliant | MoveClass::Great) {
                         self.goto_ply(i + 1);
                         return;
@@ -991,13 +1155,25 @@ impl RukhApp {
             return;
         }
         let scroll = ctx.input(|i| i.raw_scroll_delta.y);
-        if scroll > 0.0 && !self.show_import && !self.show_settings {
-            if self.ply > 0 {
-                self.goto_ply(self.ply - 1);
-            }
-        } else if scroll < 0.0 && !self.show_import && !self.show_settings {
-            if self.ply < self.game.len() {
-                self.goto_ply(self.ply + 1);
+        if !self.show_import && !self.show_settings && !self.show_custom_pos {
+            if scroll > 0.0 {
+                if let Some((ep, _)) = &self.explore {
+                    if *ep > 0 {
+                        self.explore.as_mut().unwrap().0 -= 1;
+                        self.trigger_live();
+                    }
+                } else if self.ply > 0 {
+                    self.goto_ply(self.ply - 1);
+                }
+            } else if scroll < 0.0 {
+                if let Some((ep, eg)) = &self.explore {
+                    if *ep + 1 < eg.len() {
+                        self.explore.as_mut().unwrap().0 += 1;
+                        self.trigger_live();
+                    }
+                } else if self.ply < self.game.len() {
+                    self.goto_ply(self.ply + 1);
+                }
             }
         }
 
@@ -1016,6 +1192,25 @@ impl RukhApp {
                 i.key_pressed(Key::M),
             )
         });
+
+        if ctx.input(|i| i.key_pressed(Key::F8) || (i.modifiers.alt && i.key_pressed(Key::F5))) {
+            let id = egui::Id::new("rukh_lite_toggled");
+            let now_lite = ctx.data_mut(|d| {
+                let cur = d.get_temp::<bool>(id).unwrap_or(false);
+                let next = !cur;
+                d.insert_temp(id, next);
+                next
+            });
+            if now_lite {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Title("Rukh Lite - Quick Review".into()));
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(540.0, 420.0)));
+                ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop));
+            } else {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Title("Rukh - Chess Analyzer".into()));
+                ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(Vec2::new(1180.0, 760.0)));
+                ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(egui::WindowLevel::Normal));
+            }
+        }
 
         if left {
             if let Some((ep, _)) = &self.explore {
@@ -1091,12 +1286,32 @@ impl eframe::App for RukhApp {
 
         // Top toolbar.
         egui::TopBottomPanel::top("toolbar")
-            .frame(egui::Frame::new().fill(PANEL_BG_DARK).inner_margin(8.0))
+            .frame(
+                egui::Frame::new()
+                    .fill(PANEL_BG_DARK)
+                    .stroke(Stroke::new(1.0_f32, Color32::from_rgb(52, 50, 46)))
+                    .inner_margin(egui::Margin::symmetric(10, 7)),
+            )
             .show(ctx, |ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                ui.spacing_mut().button_padding = Vec2::new(8.0, 4.0);
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("Home").on_hover_text("Back to start menu").clicked() {
+                    let home_btn = if let Some(tex) = &self.menu_icons.home {
+                        egui::Button::image_and_text((tex.id(), Vec2::splat(15.0)), "Home")
+                    } else {
+                        egui::Button::new("Home")
+                    };
+                    if ui.add(home_btn).on_hover_text("Back to start menu").clicked() {
                         self.play_vs_engine = None;
                         self.engine_match = None;
+                        self.screen = Screen::Home;
+                    }
+                    let back_btn = if let Some(tex) = &self.menu_icons.back {
+                        egui::Button::image_and_text((tex.id(), Vec2::splat(15.0)), "Back")
+                    } else {
+                        egui::Button::new("<- Back")
+                    };
+                    if ui.add(back_btn).on_hover_text("Go back").clicked() {
                         self.screen = Screen::Home;
                     }
                     if let Some(tex) = &self.app_icon_tex {
@@ -1104,20 +1319,49 @@ impl eframe::App for RukhApp {
                     }
                     ui.label(RichText::new("RUKH").strong().size(17.0).color(ACCENT));
                     ui.separator();
-                    if ui
-                        .add(
+                    if {
+                        let btn = if let Some(tex) = &self.menu_icons.review {
+                            egui::Button::image_and_text(
+                                (tex.id(), Vec2::splat(16.0)),
+                                RichText::new("Import Game").strong().size(14.0).color(Color32::WHITE),
+                            )
+                        } else {
                             egui::Button::new(RichText::new("  Import Game  ").strong().size(14.0).color(Color32::WHITE))
-                                .fill(Color32::from_rgb(56, 110, 175))
-                                .min_size(Vec2::new(115.0, 28.0)),
-                        )
-                        .clicked()
-                    {
+                        };
+                        ui.add(btn.fill(Color32::from_rgb(56, 110, 175)).min_size(Vec2::new(118.0, 28.0)))
+                            .clicked()
+                    } {
                         self.show_import = true;
                     }
-                    if self.game.source == rukh::game::GameSource::Free && ui.button("New Board").clicked() {
-                        self.load_game(GameRecord::default());
+                    if {
+                        let lbl = RichText::new(format!("History ({})", self.review_history.entries.len()))
+                            .size(13.5)
+                            .color(Color32::WHITE);
+                        let btn = if let Some(tex) = &self.menu_icons.history {
+                            egui::Button::image_and_text((tex.id(), Vec2::splat(15.0)), lbl)
+                        } else {
+                            egui::Button::new(lbl)
+                        };
+                        ui.add(btn.min_size(Vec2::new(96.0, 28.0))).clicked()
+                    } {
+                        self.show_history = true;
                     }
-                    if ui.button("Flip [F]").clicked() {
+                    if self.game.source == rukh::game::GameSource::Free {
+                        let nb_btn = if let Some(tex) = &self.menu_icons.custom_pos {
+                            egui::Button::image_and_text((tex.id(), Vec2::splat(15.0)), "New Board")
+                        } else {
+                            egui::Button::new("New Board")
+                        };
+                        if ui.add(nb_btn).clicked() {
+                            self.load_game(GameRecord::default());
+                        }
+                    }
+                    let flip_btn = if let Some(tex) = &self.menu_icons.flip {
+                        egui::Button::image_and_text((tex.id(), Vec2::splat(15.0)), "Flip [F]")
+                    } else {
+                        egui::Button::new("Flip [F]")
+                    };
+                    if ui.add(flip_btn).clicked() {
                         self.flipped = !self.flipped;
                     }
                     ui.separator();
@@ -1138,18 +1382,30 @@ impl eframe::App for RukhApp {
                             }
                             self.review_status = Some("Review cancelled".into());
                         }
-                    } else if can_review
-                        && ui
+                    } else if can_review {
+                        let has_review = self.review_engine_label.is_some()
+                            || self.review.positions.iter().any(|p| p.is_some());
+                        let (btn_text, btn_fill) = if has_review {
+                            ("  Review with other engine  ", Color32::from_rgb(66, 120, 178))
+                        } else {
+                            ("  Review Game  ", ACCENT)
+                        };
+                        if ui
                             .add(
-                                egui::Button::new(RichText::new("  Review Game  ").strong().size(14.0).color(Color32::WHITE))
-                                    .fill(ACCENT)
+                                egui::Button::new(RichText::new(btn_text).strong().size(14.0).color(Color32::WHITE))
+                                    .fill(btn_fill)
                                     .min_size(Vec2::new(120.0, 28.0)),
                             )
                             .clicked()
-                    {
-                        self.show_review_picker = true;
+                        {
+                            self.show_review_picker = true;
+                        }
                     }
 
+                    let in_game_or_review = self.play_vs_engine.is_some()
+                        || self.review_runner.is_some()
+                        || self.review_engine_label.is_some();
+                    if !in_game_or_review {
                     ui.separator();
                     let mut am = self.analysis_mode;
                     let pulse = if !am && !self.game.is_empty() {
@@ -1182,6 +1438,7 @@ impl eframe::App for RukhApp {
                         am = !am;
                         self.set_analysis_mode(am);
                     }
+                    }
                     if self.analysis_mode {
                         ui.checkbox(&mut self.live_enabled, "Live Engine").changed().then(|| self.trigger_live());
                         let mut arrow_toggle = self.show_best_arrow;
@@ -1207,17 +1464,50 @@ impl eframe::App for RukhApp {
                     }
                     if self.play_vs_engine.is_some() && !self.active_pos().is_game_over() && self.manual_outcome.is_none() {
                         ui.separator();
-                        if ui.button("Resign").clicked() {
-                            self.show_resign_confirm = Some(true);
+                        let res_id = egui::Id::new("resign_armed");
+                        let armed = ctx.data_mut(|d| d.get_temp::<bool>(res_id).unwrap_or(false));
+                        let res_label = if armed {
+                            RichText::new("Confirm Resign?").strong().color(Color32::WHITE)
+                        } else {
+                            RichText::new("Resign").color(Color32::from_rgb(235, 115, 115))
+                        };
+                        let res_btn = if let Some(tex) = &self.menu_icons.resign {
+                            egui::Button::image_and_text((tex.id(), Vec2::splat(15.0)), res_label)
+                        } else {
+                            egui::Button::new(res_label)
+                        };
+                        let res_btn = if armed {
+                            res_btn.fill(Color32::from_rgb(185, 55, 55))
+                        } else {
+                            res_btn
+                        };
+                        if ui.add(res_btn).clicked() {
+                            if armed {
+                                ctx.data_mut(|d| d.insert_temp(res_id, false));
+                                self.manual_outcome = Some(("You Resigned", Color32::from_rgb(220, 85, 85), "Resignation"));
+                                self.show_game_over = true;
+                            } else {
+                                ctx.data_mut(|d| d.insert_temp(res_id, true));
+                            }
                         }
-                        if ui.button("Offer Draw").clicked() {
+                        let draw_btn = if let Some(tex) = &self.menu_icons.draw {
+                            egui::Button::image_and_text((tex.id(), Vec2::splat(15.0)), "Offer Draw")
+                        } else {
+                            egui::Button::new("Offer Draw")
+                        };
+                        if ui.add(draw_btn).clicked() {
                             self.show_resign_confirm = Some(false);
                         }
                     }
                     ui.checkbox(&mut self.sound.enabled, "Sound");
 
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button("Settings").clicked() {
+                        let set_btn = if let Some(tex) = &self.menu_icons.settings {
+                            egui::Button::image_and_text((tex.id(), Vec2::splat(15.0)), "Settings")
+                        } else {
+                            egui::Button::new("Settings")
+                        };
+                        if ui.add(set_btn).clicked() {
                             self.show_settings = !self.show_settings;
                         }
                         if !self.game.is_empty() && ui.button("Export PGN").on_hover_text("Copy PGN & save to exports/").clicked() {
@@ -1240,47 +1530,34 @@ impl eframe::App for RukhApp {
                 });
             });
 
-        // Bottom status strip.
-        egui::TopBottomPanel::bottom("status")
-            .frame(egui::Frame::new().fill(PANEL_BG_DARK).inner_margin(egui::Margin::symmetric(10, 4)))
-            .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    if let Some(runner) = &self.review_runner {
-                        let frac = if runner.total > 0 { runner.done as f32 / runner.total as f32 } else { 0.0 };
-                        ui.add(egui::ProgressBar::new(frac).desired_width(180.0).text(format!("{}/{}", runner.done, runner.total)));
-                    } else if let Some(s) = &self.review_status {
-                        ui.label(RichText::new(s).small().color(ACCENT));
-                    }
-                    if let Some(s) = &self.atlas.status {
-                        ui.label(RichText::new(s).small().color(Color32::LIGHT_YELLOW));
-                    }
-                    if let Some(s) = &self.status_msg {
-                        ui.label(RichText::new(s).small().color(Color32::LIGHT_RED));
-                    }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        ui.label(RichText::new(self.hw.summary()).small().color(TEXT_DIM));
-                    });
-                });
-            });
+        // Bottom status strip removed for a cleaner, taller board view.
 
         // Right panel: moves, review, live engine lines, eval graph.
         egui::SidePanel::right("side_panel")
-            .default_width(390.0)
-            .min_width(300.0)
-            .frame(egui::Frame::new().fill(PANEL_BG).inner_margin(10.0))
+            .default_width(400.0)
+            .min_width(310.0)
+            .frame(
+                egui::Frame::new()
+                    .fill(PANEL_BG)
+                    .stroke(Stroke::new(1.0_f32, Color32::from_rgb(52, 50, 46)))
+                    .inner_margin(12.0),
+            )
             .show(ctx, |ui| {
                 self.draw_side_panel(ui);
             });
 
         // Center: eval bar + board + player headers + transport.
         egui::CentralPanel::default()
-            .frame(egui::Frame::new().fill(Color32::from_rgb(26, 25, 23)).inner_margin(12.0))
+            .frame(egui::Frame::new().fill(Color32::from_rgb(22, 21, 19)).inner_margin(14.0))
             .show(ctx, |ui| {
                 self.draw_board_area(ui);
             });
 
         if self.show_import {
             self.draw_import_modal(ctx);
+        }
+        if self.show_history {
+            self.draw_history_modal(ctx);
         }
         if self.show_settings {
             self.draw_settings_modal(ctx);
@@ -1290,6 +1567,62 @@ impl eframe::App for RukhApp {
         }
         if self.show_arrow_confirm {
             self.draw_arrow_confirm_modal(ctx);
+        }
+        if let Some((done, total, eng_name)) = self
+            .review_runner
+            .as_ref()
+            .map(|r| (r.done, r.total.max(1), self.engine_choice.label()))
+        {
+            let mut cancel_now = false;
+            let frac = (done as f32 / total as f32).clamp(0.0, 1.0);
+            let pct = (frac * 100.0) as u32;
+            egui::Area::new(egui::Id::new("review_popup_overlay"))
+                .anchor(egui::Align2::CENTER_TOP, Vec2::new(0.0, 64.0))
+                .order(egui::Order::Foreground)
+                .show(ctx, |ui| {
+                    egui::Frame::new()
+                        .fill(Color32::from_rgba_unmultiplied(24, 24, 22, 242))
+                        .stroke(egui::Stroke::new(1.5_f32, ACCENT))
+                        .corner_radius(CornerRadius::same(10))
+                        .inner_margin(egui::Margin::symmetric(16, 12))
+                        .show(ui, |ui| {
+                            ui.set_min_width(340.0);
+                            ui.horizontal(|ui| {
+                                ui.spinner();
+                                ui.label(
+                                    RichText::new(format!("Reviewing with {eng_name}..."))
+                                        .strong()
+                                        .size(14.5)
+                                        .color(Color32::WHITE),
+                                );
+                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                    if ui.small_button("Stop").clicked() {
+                                        cancel_now = true;
+                                    }
+                                    ui.label(
+                                        RichText::new(format!("{pct}%"))
+                                            .strong()
+                                            .size(13.5)
+                                            .color(ACCENT),
+                                    );
+                                });
+                            });
+                            ui.add_space(6.0);
+                            ui.add(
+                                egui::ProgressBar::new(frac)
+                                    .desired_width(340.0)
+                                    .fill(ACCENT)
+                                    .animate(true)
+                                    .text(format!("Position {done} / {total}")),
+                            );
+                        });
+                });
+            if cancel_now {
+                if let Some(r) = self.review_runner.take() {
+                    r.cancel();
+                }
+                self.review_status = Some("Review cancelled".into());
+            }
         }
         if self.show_game_over {
             self.draw_game_over_modal(ctx);
@@ -1584,12 +1917,61 @@ impl RukhApp {
                     self.switch_engine(picked);
                 }
                 ui.add(egui::Slider::new(&mut self.play_engine_depth, 2..=18).text("Depth"));
+                const FORCED_OPENINGS: &[(&str, &str, Option<Color>)] = &[
+                    ("None (Normal Start)", "", None),
+                    ("King's Gambit (White)", "e2e4 e7e5 f2f4", Some(Color::White)),
+                    ("Italian Game (White, Black)", "e2e4 e7e5 g1f3 b8c6 f1c4", None),
+                    ("Evans Gambit (White)", "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 b2b4", Some(Color::White)),
+                    ("Ruy Lopez (White, Black)", "e2e4 e7e5 g1f3 b8c6 f1b5", None),
+                    ("Scotch Game (White)", "e2e4 e7e5 g1f3 b8c6 d2d4", Some(Color::White)),
+                    ("Vienna Game (White)", "e2e4 e7e5 b1c3", Some(Color::White)),
+                    ("Petrov Defense (Black)", "e2e4 e7e5 g1f3 g8f6", Some(Color::Black)),
+                    ("Sicilian Defense (Black)", "e2e4 c7c5", Some(Color::Black)),
+                    ("French Defense (Black)", "e2e4 e7e6", Some(Color::Black)),
+                    ("Caro-Kann Defense (Black)", "e2e4 c7c6", Some(Color::Black)),
+                    ("Scandinavian Defense (Black)", "e2e4 d7d5", Some(Color::Black)),
+                    ("Queen's Gambit (White, Black)", "d2d4 d7d5 c2c4", None),
+                    ("Slav Defense (Black)", "d2d4 d7d5 c2c4 c7c6", Some(Color::Black)),
+                    ("London System (White)", "d2d4 d7d5 c1f4", Some(Color::White)),
+                    ("King's Indian Defense (Black)", "d2d4 g8f6 c2c4 g7g6", Some(Color::Black)),
+                    ("Grunfeld Defense (Black)", "d2d4 g8f6 c2c4 g7g6 b1c3 d7d5", Some(Color::Black)),
+                    ("Nimzo-Indian Defense (Black)", "d2d4 g8f6 c2c4 e7e6 b1c3 f8b4", Some(Color::Black)),
+                    ("Benoni Defense (Black)", "d2d4 g8f6 c2c4 c7c5 d4d5", Some(Color::Black)),
+                    ("English Opening (White)", "c2c4", Some(Color::White)),
+                ];
+                let op_id = egui::Id::new("forced_opening_idx");
+                let mut op_idx = ctx.data_mut(|d| d.get_temp::<usize>(op_id).unwrap_or(0));
+                egui::ComboBox::from_id_salt("forced_opening_box")
+                    .width(230.0)
+                    .selected_text(FORCED_OPENINGS.get(op_idx).map(|x| x.0).unwrap_or("None"))
+                    .show_ui(ui, |ui| {
+                        for (i, (name, _, _)) in FORCED_OPENINGS.iter().enumerate() {
+                            ui.selectable_value(&mut op_idx, i, *name);
+                        }
+                    });
+                ctx.data_mut(|d| d.insert_temp(op_id, op_idx));
+                let forced_color = FORCED_OPENINGS.get(op_idx).and_then(|x| x.2);
+                let allow_white = forced_color != Some(Color::White);
+                let allow_black = forced_color != Some(Color::Black);
+                let build_opening_game = || -> GameRecord {
+                    let mut g = GameRecord::default();
+                    let ucis = FORCED_OPENINGS.get(op_idx).map(|x| x.1).unwrap_or("");
+                    for uci_s in ucis.split_whitespace() {
+                        if let Ok(uci) = uci_s.parse::<shakmaty::uci::UciMove>() {
+                            if let Ok(mv) = uci.to_move(g.positions.last().unwrap()) {
+                                g.push_move(mv);
+                            }
+                        }
+                    }
+                    g
+                };
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     if ui
-                        .add(
+                        .add_enabled(
+                            allow_white,
                             egui::Button::new(
-                                RichText::new("Play as White").strong().color(Color32::BLACK),
+                                RichText::new("Train as White").strong().color(Color32::BLACK),
                             )
                             .fill(Color32::from_rgb(238, 238, 232))
                             .min_size(Vec2::new(124.0, 32.0)),
@@ -1601,13 +1983,22 @@ impl RukhApp {
                         self.engine_match = None;
                         self.set_analysis_mode(false);
                         self.show_game_over = false;
-                        self.load_game(GameRecord::default());
+                        let g = build_opening_game();
+                        let has_opening = g.len() > 0;
+                        self.load_game(g);
+                        if has_opening {
+                            self.goto_ply(0);
+                            self.replay_playing = true;
+                            self.replay_speed = 1.0;
+                            self.replay_next_at = Some(ctx.input(|i| i.time) + 1.5);
+                        }
                         self.screen = Screen::Workspace;
                     }
                     if ui
-                        .add(
+                        .add_enabled(
+                            allow_black,
                             egui::Button::new(
-                                RichText::new("Play as Black").strong().color(Color32::WHITE),
+                                RichText::new("Train as Black").strong().color(Color32::WHITE),
                             )
                             .fill(Color32::from_rgb(56, 56, 52))
                             .min_size(Vec2::new(124.0, 32.0)),
@@ -1619,10 +2010,54 @@ impl RukhApp {
                         self.engine_match = None;
                         self.set_analysis_mode(false);
                         self.show_game_over = false;
-                        self.load_game(GameRecord::default());
+                        let g = build_opening_game();
+                        let has_opening = g.len() > 0;
+                        self.load_game(g);
                         self.flipped = true;
+                        if has_opening {
+                            self.goto_ply(0);
+                            self.replay_playing = true;
+                            self.replay_speed = 1.0;
+                            self.replay_next_at = Some(ctx.input(|i| i.time) + 1.5);
+                        }
                         self.screen = Screen::Workspace;
                         self.maybe_trigger_engine_move();
+                    }
+                    if ui
+                        .add(
+                            egui::Button::new(
+                                RichText::new("Smart Analysis").strong().color(Color32::WHITE),
+                            )
+                            .fill(ACCENT)
+                            .min_size(Vec2::new(130.0, 32.0)),
+                        )
+                        .clicked()
+                    {
+                        self.home_active_card = None;
+                        // The engine plays the forced opening side; the user trains the opposite color.
+                        let user_color = match forced_color {
+                            Some(Color::White) => Color::Black,
+                            Some(Color::Black) => Color::White,
+                            None => Color::White,
+                        };
+                        self.play_vs_engine = Some(user_color);
+                        self.engine_match = None;
+                        self.set_analysis_mode(true);
+                        self.show_game_over = false;
+                        let g = build_opening_game();
+                        let has_opening = g.len() > 0;
+                        self.load_game(g);
+                        self.flipped = user_color == Color::Black;
+                        if has_opening {
+                            self.goto_ply(0);
+                            self.replay_playing = true;
+                            self.replay_speed = 1.0;
+                            self.replay_next_at = Some(ctx.input(|i| i.time) + 1.5);
+                        } else {
+                            self.maybe_trigger_engine_move();
+                        }
+                        self.review_engine_label = Some(self.engine_choice.label());
+                        self.screen = Screen::Workspace;
                     }
                 });
             }
@@ -2125,13 +2560,28 @@ impl RukhApp {
                     });
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        if ui.button("Play Again").clicked() {
-                            let side = self.play_vs_engine;
+                        let mut rematch_side: Option<Color> = None;
+                        ui.menu_button(
+                            RichText::new("  Rematch  ").strong().color(Color32::WHITE),
+                            |ui| {
+                                if ui.button("Train as White").clicked() {
+                                    rematch_side = Some(Color::White);
+                                    ui.close_menu();
+                                }
+                                if ui.button("Train as Black").clicked() {
+                                    rematch_side = Some(Color::Black);
+                                    ui.close_menu();
+                                }
+                            },
+                        );
+                        if let Some(side) = rematch_side {
+                            self.play_vs_engine = Some(side);
                             self.show_best_arrow = false;
                             self.show_game_over = false;
+                            self.manual_outcome = None;
                             self.load_game(GameRecord::default());
-                            if side == Some(Color::Black) {
-                                self.flipped = true;
+                            self.flipped = side == Color::Black;
+                            if side == Color::Black {
                                 self.maybe_trigger_engine_move();
                             }
                         }
@@ -2166,8 +2616,25 @@ impl RukhApp {
                 for choice in self.available_engines.clone() {
                     let is_current = choice == self.engine_choice;
                     let already_reviewed = self.reviewed_engines.contains(&choice.label());
-                    egui::Frame::new()
-                        .fill(if is_current { Color32::from_rgb(48, 56, 42) } else { PANEL_BG_DARK })
+                    let hover_id = ui.make_persistent_id(format!("eng_hover_{}", choice.label()));
+                    let was_hovered = ui.ctx().data_mut(|d| d.get_temp::<bool>(hover_id).unwrap_or(false));
+                    let fill_col = if is_current {
+                        if was_hovered { Color32::from_rgb(58, 70, 50) } else { Color32::from_rgb(48, 56, 42) }
+                    } else if was_hovered {
+                        Color32::from_rgb(52, 51, 47)
+                    } else {
+                        PANEL_BG_DARK
+                    };
+                    let stroke_col = if is_current {
+                        ACCENT
+                    } else if was_hovered {
+                        Color32::from_rgb(100, 100, 92)
+                    } else {
+                        Color32::TRANSPARENT
+                    };
+                    let card_resp = egui::Frame::new()
+                        .fill(fill_col)
+                        .stroke(egui::Stroke::new(1.0_f32, stroke_col))
                         .corner_radius(CornerRadius::same(8))
                         .inner_margin(10.0)
                         .show(ui, |ui| {
@@ -2212,7 +2679,17 @@ impl RukhApp {
                                     });
                                 }
                             });
-                        });
+                        })
+                        .response
+                        .interact(Sense::click());
+                    let is_hov = card_resp.hovered();
+                    ui.ctx().data_mut(|d| d.insert_temp(hover_id, is_hov));
+                    if is_hov {
+                        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                    }
+                    if card_resp.clicked() && !already_reviewed {
+                        start_with = Some(choice.clone());
+                    }
                     ui.add_space(4.0);
                 }
 
@@ -2347,32 +2824,43 @@ impl RukhApp {
         let sq = (board_max / 8.0).floor();
         let board_size = sq * 8.0;
 
+        if ui.ctx().input(|i| i.pointer.secondary_clicked() || i.pointer.secondary_down()) {
+            self.board_state.reset_selection();
+            self.premove_queue.clear();
+        }
+        if self.board_state.dragging.is_some() && !ui.ctx().input(|i| i.pointer.primary_down()) {
+            self.board_state.dragging = None;
+        }
         let top_color = if self.flipped { Color::White } else { Color::Black };
         let bot_color = top_color.other();
 
         ui.vertical_centered(|ui| {
             ui.set_max_width(board_size + bar_w + 10.0);
             if self.explore.is_some() {
-                egui::Frame::new()
-                    .fill(Color32::from_rgb(95, 62, 36))
-                    .corner_radius(CornerRadius::same(6))
-                    .inner_margin(egui::Margin::symmetric(10, 4))
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new("In custom position").strong().size(13.0).color(Color32::WHITE));
-                            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                if ui
-                                    .add(egui::Button::new(RichText::new("Back to game").strong().color(Color32::WHITE)).fill(ACCENT))
-                                    .clicked()
-                                {
-                                    self.explore = None;
-                                    self.board_state.reset_selection();
-                                    self.trigger_live();
-                                }
+                egui::Area::new(egui::Id::new("custom_pos_floating_banner"))
+                    .anchor(egui::Align2::CENTER_TOP, Vec2::new(0.0, 56.0))
+                    .order(egui::Order::Foreground)
+                    .show(ui.ctx(), |ui| {
+                        egui::Frame::new()
+                            .fill(Color32::from_rgba_unmultiplied(95, 62, 36, 238))
+                            .stroke(egui::Stroke::new(1.0_f32, Color32::from_rgb(190, 140, 90)))
+                            .corner_radius(CornerRadius::same(6))
+                            .inner_margin(egui::Margin::symmetric(12, 5))
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(RichText::new("In custom position").strong().size(13.0).color(Color32::WHITE));
+                                    ui.add_space(10.0);
+                                    if ui
+                                        .add(egui::Button::new(RichText::new("Back to game").strong().color(Color32::WHITE)).fill(ACCENT))
+                                        .clicked()
+                                    {
+                                        self.explore = None;
+                                        self.board_state.reset_selection();
+                                        self.trigger_live();
+                                    }
+                                });
                             });
-                        });
                     });
-                ui.add_space(4.0);
             }
             let replay_deduct = if self.replay_playing {
                 let now = ui.input(|i| i.time);
@@ -2407,8 +2895,10 @@ impl RukhApp {
                         None
                     }
                 } else if self.ply > 0 {
-                    self.review.moves[self.ply - 1]
-                        .as_ref()
+                    self.review
+                        .moves
+                        .get(self.ply - 1)
+                        .and_then(|o| o.as_ref())
                         .map(|m| (move_squares(&self.game.moves[self.ply - 1]).1, m.class))
                 } else {
                     None
@@ -2420,6 +2910,24 @@ impl RukhApp {
                         .get(self.ply - 1)
                         .and_then(|o| o.as_ref())
                         .and_then(|ev| ev.best_move.as_ref())
+                        .map(move_squares)
+                } else if self.explore.is_none()
+                    && self.review_engine_label.is_some()
+                    && self.ply < self.game.len()
+                {
+                    self.review
+                        .moves
+                        .get(self.ply)
+                        .and_then(|o| o.as_ref())
+                        .and_then(|ev| ev.best_move.as_ref())
+                        .or_else(|| {
+                            self.review
+                                .positions
+                                .get(self.ply)
+                                .and_then(|o| o.as_ref())
+                                .and_then(|v| v.first())
+                                .and_then(|l| l.pv.first())
+                        })
                         .map(move_squares)
                 } else if self.show_best_arrow {
                     self.live_lines
@@ -2478,16 +2986,40 @@ impl RukhApp {
                 let btn_size = Vec2::new(64.0, 42.0);
                 let big = |txt: &str| RichText::new(txt).strong().size(20.0);
                 if ui.add(egui::Button::new(big("|<")).min_size(btn_size)).on_hover_text("Start [Home]").clicked() {
-                    self.goto_ply(0);
+                    if let Some((ep, _)) = &mut self.explore {
+                        *ep = 0;
+                        self.trigger_live();
+                    } else {
+                        self.goto_ply(0);
+                    }
                 }
-                if ui.add(egui::Button::new(big("<")).min_size(Vec2::new(82.0, 42.0))).on_hover_text("Previous move [Left]").clicked() && self.ply > 0 {
-                    self.goto_ply(self.ply - 1);
+                if ui.add(egui::Button::new(big("<")).min_size(Vec2::new(82.0, 42.0))).on_hover_text("Previous move [Left]").clicked() {
+                    if let Some((ep, _)) = &mut self.explore {
+                        if *ep > 0 {
+                            *ep -= 1;
+                            self.trigger_live();
+                        }
+                    } else if self.ply > 0 {
+                        self.goto_ply(self.ply - 1);
+                    }
                 }
-                if ui.add(egui::Button::new(big(">")).min_size(Vec2::new(82.0, 42.0))).on_hover_text("Next move [Right]").clicked() && self.ply < self.game.len() {
-                    self.goto_ply(self.ply + 1);
+                if ui.add(egui::Button::new(big(">")).min_size(Vec2::new(82.0, 42.0))).on_hover_text("Next move [Right]").clicked() {
+                    if let Some((ep, eg)) = &mut self.explore {
+                        if *ep + 1 < eg.len() {
+                            *ep += 1;
+                            self.trigger_live();
+                        }
+                    } else if self.ply < self.game.len() {
+                        self.goto_ply(self.ply + 1);
+                    }
                 }
                 if ui.add(egui::Button::new(big(">|")).min_size(btn_size)).on_hover_text("End [End]").clicked() {
-                    self.goto_ply(self.game.len());
+                    if let Some((ep, eg)) = &mut self.explore {
+                        *ep = eg.len();
+                        self.trigger_live();
+                    } else {
+                        self.goto_ply(self.game.len());
+                    }
                 }
                 if !self.game.is_empty() && self.explore.is_none() {
                     let app_busy = self.review_runner.is_some()
@@ -2534,6 +3066,71 @@ impl RukhApp {
                         };
                     }
                 }
+                if self.play_vs_engine.is_some()
+                    && !self.game.is_empty()
+                    && self.review_runner.is_none()
+                {
+                    let is_over = self.manual_outcome.is_some()
+                        || self.game.positions.last().map(|p| p.is_game_over()).unwrap_or(false);
+                    if is_over
+                        && ui
+                            .add(
+                                if let Some(tex) = &self.menu_icons.result {
+                                    egui::Button::image_and_text(
+                                        (tex.id(), Vec2::splat(18.0)),
+                                        RichText::new("Result").strong().size(14.0).color(Color32::WHITE),
+                                    )
+                                } else {
+                                    egui::Button::new(RichText::new("Result").strong().size(14.0).color(Color32::WHITE))
+                                }
+                                    .fill(Color32::from_rgb(66, 120, 178))
+                                    .min_size(Vec2::new(72.0, 42.0)),
+                            )
+                            .on_hover_text("Reopen game over summary")
+                            .clicked()
+                    {
+                        self.show_game_over = true;
+                    }
+                    if ui
+                        .add(
+                            if let Some(tex) = &self.menu_icons.takeback {
+                                egui::Button::image_and_text(
+                                    (tex.id(), Vec2::splat(18.0)),
+                                    RichText::new("Takeback").strong().size(14.0).color(Color32::WHITE),
+                                )
+                            } else {
+                                egui::Button::new(RichText::new("Takeback").strong().size(14.0).color(Color32::WHITE))
+                            }
+                                .fill(Color32::from_rgb(175, 110, 48))
+                                .min_size(Vec2::new(84.0, 42.0)),
+                        )
+                        .on_hover_text("Undo last move against the engine")
+                        .clicked()
+                    {
+                        let player_color = self.play_vs_engine.unwrap();
+                        let cur_turn = self.game.positions.last().map(|p| p.turn()).unwrap_or(Color::White);
+                        let pop_n = if cur_turn == player_color && self.game.len() >= 2 { 2 } else { 1 };
+                        for _ in 0..pop_n {
+                            if self.game.len() > 0 {
+                                self.game.moves.pop();
+                                self.game.sans.pop();
+                                self.game.positions.pop();
+                                if self.game.hashes.len() > self.game.positions.len() {
+                                    self.game.hashes.pop();
+                                }
+                                if self.game.clocks.len() > self.game.len() {
+                                    self.game.clocks.pop();
+                                }
+                            }
+                        }
+                        self.review.positions.truncate(self.game.len() + 1);
+                        self.review.moves.truncate(self.game.len());
+                        self.show_game_over = false;
+                        self.manual_outcome = None;
+                        self.goto_ply(self.game.len());
+                        self.trigger_live();
+                    }
+                }
                 ui.add_space(10.0);
                 if ui
                     .add(egui::Button::new(RichText::new("<!").strong().size(18.0).color(Color32::from_rgb(245, 190, 75))).min_size(btn_size))
@@ -2549,53 +3146,47 @@ impl RukhApp {
                 {
                     self.jump_mistake(true);
                 }
-                if self.explore.is_none() && self.ply > 0 {
-                    if let Some(ev) = self.review.moves.get(self.ply - 1).and_then(|o| o.as_ref()) {
+                let best_ev = if let Some((ep, _)) = &self.explore {
+                    if *ep > 0 {
+                        self.explore_review.as_ref().and_then(|er| er.moves.get(*ep - 1)).and_then(|o| o.as_ref())
+                    } else {
+                        None
+                    }
+                } else if self.ply > 0 {
+                    self.review.moves.get(self.ply - 1).and_then(|o| o.as_ref())
+                } else {
+                    None
+                };
+                if let Some(ev) = best_ev {
                         if !matches!(ev.class, MoveClass::Best | MoveClass::Book | MoveClass::Forced) && !ev.best_san.is_empty() {
                             let label = format!("Best: {}", ev.best_san);
-                            if ui
-                                .add(
-                                    egui::Button::new(RichText::new(label).strong().size(15.0).color(Color32::WHITE))
-                                        .fill(if self.show_missed_best { ACCENT } else { Color32::from_rgb(65, 115, 70) })
-                                        .min_size(Vec2::new(110.0, 42.0)),
-                                )
-                                .on_hover_text("Show best move arrow for this turn")
-                                .clicked()
-                            {
+                            let bg = if self.show_missed_best { ACCENT } else { Color32::from_rgb(56, 108, 62) };
+                            let stroke = if self.show_missed_best { Color32::WHITE } else { ACCENT };
+                            let resp = egui::Frame::new()
+                                .fill(bg)
+                                .stroke(egui::Stroke::new(1.5_f32, stroke))
+                                .corner_radius(CornerRadius::same(8))
+                                .inner_margin(egui::Margin::symmetric(12, 8))
+                                .show(ui, |ui| {
+                                    ui.horizontal(|ui| {
+                                        if let Some(tex) = self.badges.texture(MoveClass::Best) {
+                                            ui.image((tex.id(), Vec2::splat(22.0)));
+                                        }
+                                        ui.label(RichText::new(label).strong().size(15.0).color(Color32::WHITE));
+                                    });
+                                })
+                                .response
+                                .interact(Sense::click())
+                                .on_hover_text("Show best move arrow for this turn");
+                            if resp.hovered() {
+                                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                            }
+                            if resp.clicked() {
                                 self.show_missed_best = !self.show_missed_best;
                             }
                         }
-                    }
                 }
             });
-            if self.explore.is_none() && self.ply > 0 {
-                if let Some(ev) = self.review.moves.get(self.ply - 1).and_then(|o| o.as_ref()) {
-                    ui.label(
-                        RichText::new(format!("{}: {}", ev.class.label(), ev.reason))
-                            .small()
-                            .color(ev.class.color()),
-                    );
-                }
-                if let Some(note) = self.ai_move_notes.get(&self.ply) {
-                    egui::Frame::new()
-                        .fill(PANEL_BG_DARK)
-                        .corner_radius(CornerRadius::same(6))
-                        .inner_margin(8.0)
-                        .show(ui, |ui| {
-                            ui.label(RichText::new(format!("Rukh: {note}")).small().color(Color32::from_gray(230)));
-                        });
-                }
-            } else if let Some((eply, _)) = &self.explore {
-                if *eply > 0 {
-                    if let Some(ev) = self.explore_review.as_ref().and_then(|er| er.moves.get(*eply - 1)).and_then(|o| o.as_ref()) {
-                        ui.label(
-                            RichText::new(format!("{}: {}", ev.class.label(), ev.reason))
-                                .small()
-                                .color(ev.class.color()),
-                        );
-                    }
-                }
-            }
         });
     }
 
@@ -2671,6 +3262,106 @@ impl RukhApp {
             if let Some(jump) = draw_eval_graph(ui, &self.game, &self.review, self.ply) {
                 self.goto_ply(jump);
             }
+            ui.add_space(4.0);
+        }
+
+        // Move reason & Rukh AI note card (bold, clear, never clipped).
+        let active_ev = if self.explore.is_none() && self.ply > 0 {
+            self.review.moves.get(self.ply - 1).and_then(|o| o.as_ref()).cloned()
+        } else if let Some((eply, _)) = &self.explore {
+            if *eply > 0 {
+                self.explore_review
+                    .as_ref()
+                    .and_then(|er| er.moves.get(*eply - 1))
+                    .and_then(|o| o.as_ref())
+                    .cloned()
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        let active_note = if self.explore.is_none() && self.ply > 0 {
+            self.ai_move_notes.get(&self.ply).cloned()
+        } else {
+            None
+        };
+        if active_ev.is_some() || active_note.is_some() {
+            egui::Frame::new()
+                .fill(PANEL_BG_DARK)
+                .corner_radius(CornerRadius::same(6))
+                .inner_margin(8.0)
+                .show(ui, |ui| {
+                    if let Some(ev) = &active_ev {
+                        ui.label(
+                            RichText::new(format!("{}: {}", ev.class.label(), ev.reason))
+                                .strong()
+                                .size(14.5)
+                                .color(ev.class.color()),
+                        );
+                    }
+                    if let Some(note) = &active_note {
+                        ui.add_space(4.0);
+                        ui.label(
+                            RichText::new(format!("Rukh: {note}"))
+                                .strong()
+                                .size(13.0)
+                                .color(Color32::from_gray(235)),
+                        );
+                    }
+                });
+            ui.add_space(6.0);
+        }
+
+        // Opening Explorer (live book lines for current position).
+        let cur_pos = self.active_pos().clone();
+        let cur_hash = hash_position(&cur_pos);
+        let cur_opening = self.book.map.get(&cur_hash).cloned();
+        let mut book_moves: Vec<(Move, String, Option<String>)> = Vec::new();
+        for m in cur_pos.legal_moves() {
+            let mut next = cur_pos.clone();
+            next.play_unchecked(&m);
+            let h = hash_position(&next);
+            if self.book.book_positions.contains(&h) || self.book.map.contains_key(&h) {
+                let san = San::from_move(&cur_pos, &m).to_string();
+                let name = self.book.map.get(&h).map(|o| o.name.clone());
+                book_moves.push((m, san, name));
+                if book_moves.len() >= 6 {
+                    break;
+                }
+            }
+        }
+        if cur_opening.is_some() || !book_moves.is_empty() {
+            egui::Frame::new()
+                .fill(PANEL_BG_DARK)
+                .corner_radius(CornerRadius::same(6))
+                .inner_margin(egui::Margin::symmetric(8, 6))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Opening Explorer").strong().size(12.5).color(ACCENT));
+                        if let Some(op) = &cur_opening {
+                            ui.label(RichText::new(format!("{} {}", op.eco, op.name)).small().color(Color32::WHITE));
+                        }
+                    });
+                    if !book_moves.is_empty() {
+                        let mut play_book: Option<Move> = None;
+                        ui.horizontal_wrapped(|ui| {
+                            for (m, san, name) in &book_moves {
+                                let resp = ui.small_button(RichText::new(san).strong().color(Color32::WHITE));
+                                if let Some(n) = name {
+                                    if resp.on_hover_text(n).clicked() {
+                                        play_book = Some(m.clone());
+                                    }
+                                } else if resp.clicked() {
+                                    play_book = Some(m.clone());
+                                }
+                            }
+                        });
+                        if let Some(mv) = play_book {
+                            self.play_user_move(mv);
+                        }
+                    }
+                });
             ui.add_space(4.0);
         }
 
@@ -2933,6 +3624,8 @@ impl RukhApp {
             ui.add_space(6.0);
         }
 
+        let class_pop_id = egui::Id::new("review_class_popup");
+        let mut class_jump: Option<usize> = None;
         egui::Grid::new("review_grid").striped(true).spacing([14.0, 6.0]).num_columns(3).show(ui, |ui| {
             for (class, wc, bc) in [
                 (MoveClass::Brilliant, w.brilliant, b.brilliant),
@@ -2945,17 +3638,78 @@ impl RukhApp {
                 (MoveClass::Blunder, w.blunder, b.blunder),
             ] {
                 let col = class.color();
-                ui.horizontal(|ui| {
+                let group: &[MoveClass] = match class {
+                    MoveClass::Best => &[MoveClass::Best, MoveClass::Excellent],
+                    MoveClass::Mistake => &[MoveClass::Mistake, MoveClass::Miss],
+                    MoveClass::Brilliant => &[MoveClass::Brilliant],
+                    MoveClass::Great => &[MoveClass::Great],
+                    MoveClass::Good => &[MoveClass::Good],
+                    MoveClass::Book => &[MoveClass::Book],
+                    MoveClass::Inaccuracy => &[MoveClass::Inaccuracy],
+                    _ => &[MoveClass::Blunder],
+                };
+                let mut items: Vec<(usize, MoveClass, String, bool)> = Vec::new();
+                for i in 0..self.game.len().min(self.review.moves.len()) {
+                    if let Some(ev) = self.review.moves[i].as_ref() {
+                        if group.contains(&ev.class) {
+                            let white_moved = self.game.positions[i].turn() == Color::White;
+                            items.push((i, ev.class, self.game.sans[i].clone(), white_moved));
+                        }
+                    }
+                }
+                let row = ui.horizontal(|ui| {
                     if let Some(tex) = self.badges.texture(class) {
                         ui.image((tex.id(), Vec2::splat(20.0)));
                     }
                     ui.label(RichText::new(class.label()).strong().size(14.0).color(col));
                 });
+                let r = ui.interact(row.response.rect, egui::Id::new(("cls_row", class.label())), Sense::click());
+                let cur_ply = self.ply;
+                if r.hovered() && !items.is_empty() {
+                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                    ui.ctx().data_mut(|d| d.insert_temp(class_pop_id, class.label().to_string()));
+                }
+                if r.clicked() && !items.is_empty() {
+                    let target = items.iter().find(|it| it.0 + 1 > cur_ply).unwrap_or(&items[0]);
+                    class_jump = Some(target.0 + 1);
+                }
+                let open_now: Option<String> = ui.ctx().data(|d| d.get_temp::<String>(class_pop_id));
+                if open_now.as_deref() == Some(class.label()) && !items.is_empty() {
+                    let pop = egui::Area::new(egui::Id::new(("cls_pop", class.label())))
+                        .order(egui::Order::Tooltip)
+                        .fixed_pos(r.rect.left_bottom() + Vec2::new(0.0, 2.0))
+                        .show(ui.ctx(), |ui| {
+                            egui::Frame::popup(ui.style()).show(ui, |ui| {
+                                ui.set_min_width(190.0);
+                                ScrollArea::vertical().max_height(220.0).show(ui, |ui| {
+                                    for (i, cls, san, white_moved) in &items {
+                                        let num = i / 2 + 1;
+                                        let txt = if *white_moved { format!("{num}. {san}") } else { format!("{num}... {san}") };
+                                        ui.horizontal(|ui| {
+                                            if let Some(tex) = self.badges.texture(*cls) {
+                                                ui.image((tex.id(), Vec2::splat(16.0)));
+                                            }
+                                            if ui.selectable_label(cur_ply == i + 1, txt).clicked() {
+                                                class_jump = Some(i + 1);
+                                            }
+                                        });
+                                    }
+                                });
+                            });
+                        });
+                    let in_pop = ui.ctx().pointer_latest_pos().map(|p| pop.response.rect.expand(4.0).contains(p)).unwrap_or(false);
+                    if !r.hovered() && !in_pop {
+                        ui.ctx().data_mut(|d| d.remove::<String>(class_pop_id));
+                    }
+                }
                 ui.label(RichText::new(wc.to_string()).strong().size(15.0));
                 ui.label(RichText::new(bc.to_string()).strong().size(15.0));
                 ui.end_row();
             }
         });
+        if let Some(p) = class_jump {
+            self.goto_ply(p);
+        }
 
         ui.add_space(6.0);
         if ui.button("Copy Annotated PGN").clicked() {
@@ -3161,7 +3915,56 @@ impl RukhApp {
                                         }
                                         ui.label(RichText::new(format!("{b} ({be})")).strong().size(13.5).color(Color32::WHITE));
                                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                            ui.label(RichText::new(res).strong().size(13.5).color(ACCENT));
+                                            let searched = self.import_user.trim().to_lowercase();
+                                            let is_w = !searched.is_empty() && w.trim().to_lowercase() == searched;
+                                            let is_b = !searched.is_empty() && b.trim().to_lowercase() == searched;
+                                            let (res_label, res_color) = if res == "1/2-1/2" {
+                                                ("Draw", Color32::from_rgb(190, 190, 190))
+                                            } else if (is_w && res == "1-0") || (is_b && res == "0-1") {
+                                                ("Win", ACCENT)
+                                            } else if (is_w && res == "0-1") || (is_b && res == "1-0") {
+                                                ("Loss", Color32::from_rgb(235, 95, 95))
+                                            } else {
+                                                (res.as_str(), ACCENT)
+                                            };
+                                            ui.label(RichText::new(res_label).strong().size(13.5).color(res_color));
+
+                                            let term_raw = item
+                                                .game
+                                                .headers
+                                                .iter()
+                                                .find(|(k, _)| k.eq_ignore_ascii_case("Termination"))
+                                                .map(|(_, v)| v.to_lowercase())
+                                                .unwrap_or_default();
+                                            let term_badge = if term_raw.contains("resign") {
+                                                Some(("Resigned", Color32::from_rgb(225, 165, 80)))
+                                            } else if term_raw.contains("time") || term_raw.contains("forfeit") {
+                                                Some(("Timeout", Color32::from_rgb(225, 120, 90)))
+                                            } else if term_raw.contains("abandon") || term_raw.contains("disconnect") {
+                                                Some(("Disconnected", Color32::from_rgb(200, 120, 195)))
+                                            } else if term_raw.contains("checkmate") {
+                                                Some(("Checkmate", ACCENT))
+                                            } else if term_raw.contains("agreement") {
+                                                Some(("Agreement", Color32::from_rgb(150, 185, 220)))
+                                            } else if term_raw.contains("stalemate") {
+                                                Some(("Stalemate", Color32::from_rgb(175, 175, 175)))
+                                            } else if term_raw.contains("repetition") {
+                                                Some(("Repetition", Color32::from_rgb(175, 175, 175)))
+                                            } else if term_raw.contains("insufficient") {
+                                                Some(("Insufficient", Color32::from_rgb(175, 175, 175)))
+                                            } else {
+                                                None
+                                            };
+                                            if let Some((t_lbl, t_col)) = term_badge {
+                                                egui::Frame::new()
+                                                    .fill(Color32::from_rgba_unmultiplied(t_col.r(), t_col.g(), t_col.b(), 36))
+                                                    .stroke(egui::Stroke::new(1.0_f32, t_col))
+                                                    .corner_radius(CornerRadius::same(4))
+                                                    .inner_margin(egui::Margin::symmetric(6, 2))
+                                                    .show(ui, |ui| {
+                                                        ui.label(RichText::new(t_lbl).small().color(t_col));
+                                                    });
+                                            }
                                         });
                                     });
                                     ui.label(RichText::new(&item.subtitle).small().color(TEXT_DIM));
@@ -3181,14 +3984,95 @@ impl RukhApp {
                         let g = self.import_results[idx].game.clone();
                         self.play_vs_engine = None;
                         self.set_analysis_mode(false);
+                        let searched = self.import_user.trim().to_lowercase();
+                        let flip_to_black = !searched.is_empty()
+                            && g.headers
+                                .iter()
+                                .any(|(k, v)| k.eq_ignore_ascii_case("Black") && v.trim().to_lowercase() == searched);
                         self.load_game(g);
+                        self.flipped = flip_to_black;
                         self.screen = Screen::Workspace;
                         self.show_import = false;
+                        self.start_review();
                     }
                 }
             });
         if !open {
             self.show_import = false;
+        }
+    }
+
+    fn draw_history_modal(&mut self, ctx: &egui::Context) {
+        let mut open = self.show_history;
+        let mut load_pgn: Option<String> = None;
+        let mut delete_id: Option<u64> = None;
+        egui::Window::new("Reviewed Games History")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(true)
+            .default_width(680.0)
+            .show(ctx, |ui| {
+                if self.review_history.entries.is_empty() {
+                    ui.label(RichText::new("No reviewed games saved yet.").color(TEXT_DIM));
+                    return;
+                }
+                ScrollArea::vertical().max_height(420.0).show(ui, |ui| {
+                    for e in &self.review_history.entries {
+                        egui::Frame::new()
+                            .fill(PANEL_BG_DARK)
+                            .corner_radius(CornerRadius::same(6))
+                            .inner_margin(10.0)
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(
+                                        RichText::new(format!("{} vs {}", e.white, e.black))
+                                            .strong()
+                                            .size(14.0)
+                                            .color(Color32::WHITE),
+                                    );
+                                    ui.label(RichText::new(&e.result).strong().color(ACCENT));
+                                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                        if ui.small_button("Delete").clicked() {
+                                            delete_id = Some(e.id);
+                                        }
+                                        if ui.button(RichText::new("Open").strong().color(Color32::WHITE)).clicked() {
+                                            load_pgn = Some(e.pgn.clone());
+                                        }
+                                    });
+                                });
+                                ui.label(
+                                    RichText::new(format!(
+                                        "Engine: {}  |  Date: {}  |  W: {:.1}% (ACPL {:.1})  |  B: {:.1}% (ACPL {:.1})",
+                                        e.engine, e.date, e.white_stats.accuracy, e.white_stats.acpl,
+                                        e.black_stats.accuracy, e.black_stats.acpl
+                                    ))
+                                    .small()
+                                    .color(TEXT_DIM),
+                                );
+                                if !e.opening.is_empty() {
+                                    ui.label(RichText::new(&e.opening).small().color(Color32::from_rgb(160, 190, 220)));
+                                }
+                            });
+                        ui.add_space(6.0);
+                    }
+                });
+            });
+        if let Some(id) = delete_id {
+            self.review_history.remove_by_id(id);
+        }
+        if let Some(pgn) = load_pgn {
+            if let Some(first) = rukh::pgn::parse_pgn(&pgn).first() {
+                if let Ok(g) = GameRecord::from_pgn(first, rukh::game::GameSource::Pgn) {
+                    self.play_vs_engine = None;
+                    self.set_analysis_mode(false);
+                    self.load_game(g);
+                    self.screen = Screen::Workspace;
+                    self.show_history = false;
+                }
+            }
+        }
+        if !open {
+            self.show_history = false;
         }
     }
 
@@ -3220,6 +4104,20 @@ impl RukhApp {
                 if new_set != self.atlas.current_set {
                     self.atlas.load_or_fetch(&new_set);
                 }
+
+                ui.add_space(4.0);
+                let pre_id = egui::Id::new("setting_allow_premove");
+                let mpre_id = egui::Id::new("setting_allow_multipremove");
+                let mut allow_premove = ctx.data_mut(|d| d.get_temp::<bool>(pre_id).unwrap_or(true));
+                let mut allow_multipremove = ctx.data_mut(|d| d.get_temp::<bool>(mpre_id).unwrap_or(false));
+                ui.checkbox(&mut allow_premove, "Enable Premove (play ahead on opponent turn)");
+                if allow_premove {
+                    ui.checkbox(&mut allow_multipremove, "Enable Multi-Premove (queue multiple moves)");
+                }
+                ctx.data_mut(|d| {
+                    d.insert_temp(pre_id, allow_premove);
+                    d.insert_temp(mpre_id, allow_multipremove);
+                });
 
                 ui.separator();
                 ui.label(RichText::new("Engine").strong());
@@ -3678,3 +4576,4 @@ fn draw_home_trigger_card(
 
     rect
 }
+

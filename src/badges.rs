@@ -39,7 +39,7 @@ impl BadgeAtlas {
                     TextureOptions::LINEAR,
                 );
                 self.textures.insert(class, handle);
-            }
+        }
         }
         self.rendered_px = px;
     }
@@ -201,6 +201,15 @@ pub struct MenuIcons {
     pub custom_pos: Option<TextureHandle>,
     pub engine_match: Option<TextureHandle>,
     pub stockfish: Option<TextureHandle>,
+    pub settings: Option<TextureHandle>,
+    pub resign: Option<TextureHandle>,
+    pub draw: Option<TextureHandle>,
+    pub home: Option<TextureHandle>,
+    pub back: Option<TextureHandle>,
+    pub flip: Option<TextureHandle>,
+    pub history: Option<TextureHandle>,
+    pub takeback: Option<TextureHandle>,
+    pub result: Option<TextureHandle>,
 }
 
 impl MenuIcons {
@@ -216,7 +225,16 @@ impl MenuIcons {
             review: make("menu-review", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#2b5a91"/><path d="M32 15 L37 25 L48 26.5 L40 34.5 L42 45.5 L32 40 L22 45.5 L24 34.5 L16 26.5 L27 25 Z" fill="#ffffff"/></svg>"##),
             custom_pos: make("menu-custom", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#6b4a8c"/><rect x="18" y="18" width="12" height="12" rx="2" fill="#ffffff"/><rect x="34" y="18" width="12" height="12" rx="2" fill="#ffffff" opacity="0.45"/><rect x="18" y="34" width="12" height="12" rx="2" fill="#ffffff" opacity="0.45"/><rect x="34" y="34" width="12" height="12" rx="2" fill="#ffffff"/></svg>"##),
             engine_match: make("menu-eve", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#945a22"/><polygon points="26,18 46,32 26,46" fill="#ffffff"/></svg>"##),
-            stockfish: make("menu-sf", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#1e462a"/><path d="M16 32 C24 20 38 20 48 32 C38 44 24 44 16 32 Z" fill="#7fc95c"/><polygon points="16,32 8,24 10,32 8,40" fill="#7fc95c"/><circle cx="40" cy="29" r="2.5" fill="#111"/></svg>"##),
+            stockfish: make("menu-sf", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="14" fill="#18201b" stroke="#53a548" stroke-width="2.5"/><path d="M18 32 L28 19 L44 21 L53 32 L44 43 L28 45 Z" fill="#53a548"/><path d="M28 19 L37 32 L28 45 L44 43 L53 32 L44 21 Z" fill="#76c442"/><path d="M18 32 L10 22 L12 32 L10 42 Z" fill="#53a548"/><path d="M31 19 L36 12 L42 20 Z" fill="#76c442"/><circle cx="44" cy="29" r="2.6" fill="#101512"/><circle cx="44.8" cy="28.2" r="0.9" fill="#ffffff"/></svg>"##),
+            settings: make("menu-settings", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#2c333a"/><path d="M32 18 L36 18 L37.5 23 L41.5 24.5 L46 21.5 L48.8 24.3 L45.8 28.8 L47.3 32.8 L52.3 34.3 L52.3 38.3 L47.3 39.8 L45.8 43.8 L48.8 48.3 L46 51.1 L41.5 48.1 L37.5 49.6 L36 54.6 L32 54.6 L30.5 49.6 L26.5 48.1 L22 51.1 L19.2 48.3 L22.2 43.8 L20.7 39.8 L15.7 38.3 L15.7 34.3 L20.7 32.8 L22.2 28.8 L19.2 24.3 L22 21.5 L26.5 24.5 L30.5 23 Z" transform="translate(0,-4.3)" fill="#d0d7de"/><circle cx="32" cy="32" r="7.5" fill="#2c333a"/></svg>"##),
+            resign: make("menu-resign", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#4a1f22"/><rect x="19" y="14" width="4.5" height="36" rx="2" fill="#ffffff"/><path d="M23.5 16 L46 22 L42 29 L46 36 L23.5 34 Z" fill="#ef5350"/></svg>"##),
+            draw: make("menu-draw", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#2d4054"/><path d="M32 14 A18 18 0 0 0 32 50 Z" fill="#f0f0f0"/><path d="M32 14 A18 18 0 0 1 32 50 Z" fill="#4c6b8a"/><text x="32" y="38" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="18" fill="#18222c">=</text></svg>"##),
+            home: make("menu-home", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#3a3f2b"/><path d="M32 15 L50 31 L45 31 L45 47 L37 47 L37 36 L27 36 L27 47 L19 47 L19 31 L14 31 Z" fill="#e9eddc"/></svg>"##),
+            back: make("menu-back", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#2a3b4d"/><path d="M38 17 L23 32 L38 47" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>"##),
+            flip: make("menu-flip", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#2f3a46"/><path d="M18 26 L44 26 M38 19 L45 26 L38 33" stroke="#9ad06a" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M46 40 L20 40 M26 33 L19 40 L26 47" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>"##),
+            history: make("menu-history", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#4a3a63"/><circle cx="32" cy="33" r="14" fill="none" stroke="#ffffff" stroke-width="4.5"/><path d="M32 24 L32 33 L39 37" stroke="#ffffff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M12 24 L18 22 L16 29" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>"##),
+            takeback: make("menu-takeback", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#7a4a1c"/><path d="M26 20 L16 29 L26 38" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path d="M17 29 L37 29 C45 29 49 34 49 40 C49 46 45 49 40 49 L34 49" stroke="#ffffff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>"##),
+            result: make("menu-result", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="#2b5a91"/><path d="M21 16 L43 16 L43 26 C43 33 38 38 32 38 C26 38 21 33 21 26 Z" fill="#f4c542"/><path d="M21 19 L14 19 C14 27 17 30 22 31 M43 19 L50 19 C50 27 47 30 42 31" stroke="#f4c542" stroke-width="3" fill="none"/><rect x="29" y="38" width="6" height="7" fill="#f4c542"/><rect x="23" y="45" width="18" height="4.5" rx="2" fill="#f4c542"/></svg>"##),
         }
     }
 }

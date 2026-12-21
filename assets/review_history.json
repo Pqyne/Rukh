@@ -1,0 +1,5562 @@
+{
+  "entries": [
+    {
+      "id": 1797854404,
+      "date": "2026.12.21",
+      "white": "paynethepayne",
+      "black": "Spider36",
+      "result": "1-0",
+      "engine": "Rukh Lite (built-in)",
+      "opening": "King's Gambit Accepted: MacLeod Defense",
+      "white_stats": {
+        "accuracy": 75.18061133802142,
+        "acpl": 85.27586206896552,
+        "est_rating": 1906,
+        "brilliant": 0,
+        "great": 0,
+        "best": 13,
+        "excellent": 2,
+        "good": 3,
+        "book": 2,
+        "inaccuracy": 5,
+        "mistake": 4,
+        "miss": 0,
+        "blunder": 2
+      },
+      "black_stats": {
+        "accuracy": 59.520961958483404,
+        "acpl": 132.2962962962963,
+        "est_rating": 1365,
+        "brilliant": 0,
+        "great": 0,
+        "best": 5,
+        "excellent": 3,
+        "good": 9,
+        "book": 3,
+        "inaccuracy": 4,
+        "mistake": 3,
+        "miss": 1,
+        "blunder": 2
+      },
+      "pgn": "[Event \"rated bullet game\"]\n[Site \"https://lichess.org/game/cUc0HtLD\"]\n[Date \"2026.12.21\"]\n[Round \"-\"]\n[White \"paynethepayne\"]\n[Black \"Spider36\"]\n[Result \"1-0\"]\n[GameId \"cUc0HtLD\"]\n[UTCDate \"2026.12.21\"]\n[UTCTime \"11:12:26\"]\n[WhiteElo \"1159\"]\n[BlackElo \"1093\"]\n[WhiteRatingDiff \"+6\"]\n[BlackRatingDiff \"-5\"]\n[Variant \"Standard\"]\n[TimeControl \"120+1\"]\n[ECO \"C34\"]\n[Opening \"King's Gambit Accepted: MacLeod Defense\"]\n[Termination \"Normal\"]\n\n1. e4 e5 2. f4 Nc6 3. Nf3 exf4 4. d4 d5 5. exd5 Qxd5 6. Nc3 Qe6+ 7. Qe2 Qxe2+ 8. Bxe2 Bg4 9. Bxf4 Bxf3 10. Bxf3 Nxd4 11. Bxb7 Nxc2+ 12. Kd1 Nxa1 13. Bxa8 Nf6 14. Kd2 Bb4 15. Rxa1 Bxc3+ 16. bxc3 O-O 17. Bxc7 Rxa8 18. Rf1 Rc8 19. Be5 Ne4+ 20. Kd3 Nc5+ 21. Kd4 Ne6+ 22. Kd3 Rd8+ 23. Ke4 Nc5+ 24. Kf5 g6+ 25. Kf6 h6 26. Bd4 Nd7+ 27. Ke7 Rb8 28. Kxd7 Rb7+ 29. Ke8 Kh7 30. Rxf7+ Kg8 31. Rxb7 1-0\n",
+      "moves": [
+        {
+          "san": "e4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "e4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "e5",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "e5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "f4",
+          "class_label": "Slip",
+          "accuracy": 77.34187701973293,
+          "win_loss": 5.695472808469141,
+          "best_san": "Nf3",
+          "reason": "Slight inaccuracy; better was Nf3"
+        },
+        {
+          "san": "Nc6",
+          "class_label": "Theory",
+          "accuracy": 88.35530324716036,
+          "win_loss": 2.7507003807814527,
+          "best_san": "exf4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nf3",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Nf3",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "exf4",
+          "class_label": "Theory",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "d6",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "d4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.18361543784703827,
+          "best_san": "d4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "d5",
+          "class_label": "Solid",
+          "accuracy": 86.86714494425402,
+          "win_loss": 3.1272214033747687,
+          "best_san": "Nf6",
+          "reason": "Solid move (loss 3.1%)"
+        },
+        {
+          "san": "exd5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.2886391917260553,
+          "best_san": "exd5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qxd5",
+          "class_label": "Slip",
+          "accuracy": 84.03091172436407,
+          "win_loss": 3.862376209619761,
+          "best_san": "Nb4",
+          "reason": "Slight inaccuracy; better was Nb4"
+        },
+        {
+          "san": "Nc3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nc3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qe6+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Qf5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qe2",
+          "class_label": "Slip",
+          "accuracy": 74.79293756288246,
+          "win_loss": 6.434389178256396,
+          "best_san": "Be2",
+          "reason": "Slight inaccuracy; better was Be2"
+        },
+        {
+          "san": "Qxe2+",
+          "class_label": "Solid",
+          "accuracy": 87.24284131399969,
+          "win_loss": 3.0315819102416626,
+          "best_san": "Bd6",
+          "reason": "Solid move (loss 3.0%)"
+        },
+        {
+          "san": "Bxe2",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.3681264760474434,
+          "best_san": "Bxe2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bg4",
+          "class_label": "Solid",
+          "accuracy": 88.68268459094942,
+          "win_loss": 2.6686910174925274,
+          "best_san": "Nb4",
+          "reason": "Solid move (loss 2.7%)"
+        },
+        {
+          "san": "Bxf4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxf4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxf3",
+          "class_label": "Solid",
+          "accuracy": 85.84890882081898,
+          "win_loss": 3.3884500391434145,
+          "best_san": "O-O-O",
+          "reason": "Solid move (loss 3.4%)"
+        },
+        {
+          "san": "Bxf3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxf3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nxd4",
+          "class_label": "Strong",
+          "accuracy": 97.59912624155083,
+          "win_loss": 0.5407863640599686,
+          "best_san": "O-O-O",
+          "reason": "Solid move (loss 0.5%)"
+        },
+        {
+          "san": "Bxb7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.811811084892021,
+          "best_san": "Bxb7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nxc2+",
+          "class_label": "Error",
+          "accuracy": 47.70531714436806,
+          "win_loss": 16.238634668377323,
+          "best_san": "Rb8",
+          "reason": "Mistake; Rb8 was much stronger"
+        },
+        {
+          "san": "Kd1",
+          "class_label": "Slip",
+          "accuracy": 84.02767519990205,
+          "win_loss": 3.8632287067837154,
+          "best_san": "Kd2",
+          "reason": "Slight inaccuracy; better was Kd2"
+        },
+        {
+          "san": "Nxa1",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.15714393221294642,
+          "best_san": "Nxa1",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxa8",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.3936871487663751,
+          "best_san": "Bxa8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nf6",
+          "class_label": "Strong",
+          "accuracy": 95.19538582726842,
+          "win_loss": 1.0953063708320627,
+          "best_san": "Bd6",
+          "reason": "Solid move (loss 1.1%)"
+        },
+        {
+          "san": "Kd2",
+          "class_label": "Strong",
+          "accuracy": 97.58099514169425,
+          "win_loss": 0.5449193189736832,
+          "best_san": "Bc6",
+          "reason": "Solid move (loss 0.5%)"
+        },
+        {
+          "san": "Bb4",
+          "class_label": "Slip",
+          "accuracy": 78.39166523755163,
+          "win_loss": 5.397927005230045,
+          "best_san": "Kd7",
+          "reason": "Slight inaccuracy; better was Kd7"
+        },
+        {
+          "san": "Rxa1",
+          "class_label": "Solid",
+          "accuracy": 88.14276611007537,
+          "win_loss": 2.8040983441556477,
+          "best_san": "Bc6",
+          "reason": "Solid move (loss 2.8%)"
+        },
+        {
+          "san": "Bxc3+",
+          "class_label": "Slip",
+          "accuracy": 78.32783853880603,
+          "win_loss": 5.415908027239386,
+          "best_san": "O-O",
+          "reason": "Slight inaccuracy; better was O-O"
+        },
+        {
+          "san": "bxc3",
+          "class_label": "Solid",
+          "accuracy": 90.02706520078438,
+          "win_loss": 2.3349592864550885,
+          "best_san": "Kxc3",
+          "reason": "Solid move (loss 2.3%)"
+        },
+        {
+          "san": "O-O",
+          "class_label": "Solid",
+          "accuracy": 88.22694590315362,
+          "win_loss": 2.7829341098970772,
+          "best_san": "Kd7",
+          "reason": "Solid move (loss 2.8%)"
+        },
+        {
+          "san": "Bxc7",
+          "class_label": "Error",
+          "accuracy": 33.60461070460136,
+          "win_loss": 23.693700416736974,
+          "best_san": "Bc6",
+          "reason": "Mistake; Bc6 was much stronger"
+        },
+        {
+          "san": "Rxa8",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Rxa8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rf1",
+          "class_label": "Error",
+          "accuracy": 67.68153431328562,
+          "win_loss": 8.631240895339168,
+          "best_san": "Rb1",
+          "reason": "Mistake; Rb1 was much stronger"
+        },
+        {
+          "san": "Rc8",
+          "class_label": "Slip",
+          "accuracy": 73.8758712519184,
+          "win_loss": 6.706163468575937,
+          "best_san": "Ne4",
+          "reason": "Slight inaccuracy; better was Ne4"
+        },
+        {
+          "san": "Be5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.18377408780236237,
+          "best_san": "Be5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ne4+",
+          "class_label": "Strong",
+          "accuracy": 98.36232110877638,
+          "win_loss": 0.36748842712031404,
+          "best_san": "Ng4",
+          "reason": "Solid move (loss 0.4%)"
+        },
+        {
+          "san": "Kd3",
+          "class_label": "Strong",
+          "accuracy": 95.55669226545301,
+          "win_loss": 1.0110966454155133,
+          "best_san": "Kc2",
+          "reason": "Solid move (loss 1.0%)"
+        },
+        {
+          "san": "Nc5+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.6436082182951992,
+          "best_san": "Nc5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.7355946247534675,
+          "best_san": "Kd4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ne6+",
+          "class_label": "Top Move",
+          "accuracy": 99.58753420506515,
+          "win_loss": 0.09198640645826828,
+          "best_san": "a5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd3",
+          "class_label": "Solid",
+          "accuracy": 93.98184064277665,
+          "win_loss": 1.3804291029315436,
+          "best_san": "Kd5",
+          "reason": "Solid move (loss 1.4%)"
+        },
+        {
+          "san": "Rd8+",
+          "class_label": "Solid",
+          "accuracy": 90.92005777006128,
+          "win_loss": 2.1159315240662053,
+          "best_san": "Nc5",
+          "reason": "Solid move (loss 2.1%)"
+        },
+        {
+          "san": "Ke4",
+          "class_label": "Error",
+          "accuracy": 71.17512232506981,
+          "win_loss": 7.525740184581089,
+          "best_san": "Bd4",
+          "reason": "Mistake; Bd4 was much stronger"
+        },
+        {
+          "san": "Nc5+",
+          "class_label": "Error",
+          "accuracy": 72.67776979004077,
+          "win_loss": 7.066138391729297,
+          "best_san": "Rd2",
+          "reason": "Mistake; Rd2 was much stronger"
+        },
+        {
+          "san": "Kf5",
+          "class_label": "Error",
+          "accuracy": 70.31594127695351,
+          "win_loss": 7.792723218016178,
+          "best_san": "Ke3",
+          "reason": "Mistake; Ke3 was much stronger"
+        },
+        {
+          "san": "g6+",
+          "class_label": "Solid",
+          "accuracy": 87.32505247102992,
+          "win_loss": 3.0107067543146684,
+          "best_san": "Rd2",
+          "reason": "Solid move (loss 3.0%)"
+        },
+        {
+          "san": "Kf6",
+          "class_label": "Fatal",
+          "accuracy": 27.93003935921739,
+          "win_loss": 27.543355406692513,
+          "best_san": "Kg4",
+          "reason": "Blunder dropping 28% win chance; best was Kg4"
+        },
+        {
+          "san": "h6",
+          "class_label": "Missed",
+          "accuracy": 23.97332653082335,
+          "win_loss": 30.66904213917961,
+          "best_san": "Re8",
+          "reason": "Mistake; Re8 was much stronger"
+        },
+        {
+          "san": "Bd4",
+          "class_label": "Fatal",
+          "accuracy": 8.530271914344398,
+          "win_loss": 50.0,
+          "best_san": "Ke7",
+          "reason": "Allows forced mate; Ke7 was required"
+        },
+        {
+          "san": "Nd7+",
+          "class_label": "Fatal",
+          "accuracy": 0.0,
+          "win_loss": 80.38032652913998,
+          "best_san": "Re8",
+          "reason": "Blunder dropping 80% win chance; best was Re8"
+        },
+        {
+          "san": "Ke7",
+          "class_label": "Only Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Ke7",
+          "reason": "Only legal move available"
+        },
+        {
+          "san": "Rb8",
+          "class_label": "Solid",
+          "accuracy": 91.97340587736097,
+          "win_loss": 1.8602294405163562,
+          "best_san": "Rc8",
+          "reason": "Solid move (loss 1.9%)"
+        },
+        {
+          "san": "Kxd7",
+          "class_label": "Slip",
+          "accuracy": 83.53689377192245,
+          "win_loss": 3.9928676061558974,
+          "best_san": "Rxf7",
+          "reason": "Slight inaccuracy; better was Rxf7"
+        },
+        {
+          "san": "Rb7+",
+          "class_label": "Solid",
+          "accuracy": 93.48206117724219,
+          "win_loss": 1.498889264164312,
+          "best_san": "a5",
+          "reason": "Solid move (loss 1.5%)"
+        },
+        {
+          "san": "Ke8",
+          "class_label": "Slip",
+          "accuracy": 85.02456145936215,
+          "win_loss": 3.6021347355791704,
+          "best_san": "Kc6",
+          "reason": "Slight inaccuracy; better was Kc6"
+        },
+        {
+          "san": "Kh7",
+          "class_label": "Error",
+          "accuracy": 50.99582341889218,
+          "win_loss": 14.79913146144964,
+          "best_san": "a5",
+          "reason": "Mistake; a5 was much stronger"
+        },
+        {
+          "san": "Rxf7+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rxf7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg8",
+          "class_label": "Fatal",
+          "accuracy": 67.96642252796315,
+          "win_loss": 8.539072061698,
+          "best_san": "Rxf7",
+          "reason": "Allows forced mate; Rxf7 was required"
+        },
+        {
+          "san": "Rxb7",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Rf8",
+          "reason": "Engine's top choice"
+        }
+      ]
+    },
+    {
+      "id": 1797854312,
+      "date": "2026.12.21",
+      "white": "paynethepayne",
+      "black": "Spider36",
+      "result": "1-0",
+      "engine": "Rukh Pro (built-in)",
+      "opening": "King's Gambit Accepted: MacLeod Defense",
+      "white_stats": {
+        "accuracy": 73.89011487211138,
+        "acpl": 93.65517241379311,
+        "est_rating": 1846,
+        "brilliant": 0,
+        "great": 0,
+        "best": 14,
+        "excellent": 1,
+        "good": 3,
+        "book": 2,
+        "inaccuracy": 4,
+        "mistake": 5,
+        "miss": 0,
+        "blunder": 2
+      },
+      "black_stats": {
+        "accuracy": 59.4133813161831,
+        "acpl": 150.33333333333334,
+        "est_rating": 1300,
+        "brilliant": 0,
+        "great": 0,
+        "best": 7,
+        "excellent": 2,
+        "good": 4,
+        "book": 3,
+        "inaccuracy": 7,
+        "mistake": 5,
+        "miss": 1,
+        "blunder": 1
+      },
+      "pgn": "[Event \"rated bullet game\"]\n[Site \"https://lichess.org/game/cUc0HtLD\"]\n[Date \"2026.12.21\"]\n[Round \"-\"]\n[White \"paynethepayne\"]\n[Black \"Spider36\"]\n[Result \"1-0\"]\n[GameId \"cUc0HtLD\"]\n[UTCDate \"2026.12.21\"]\n[UTCTime \"11:12:26\"]\n[WhiteElo \"1159\"]\n[BlackElo \"1093\"]\n[WhiteRatingDiff \"+6\"]\n[BlackRatingDiff \"-5\"]\n[Variant \"Standard\"]\n[TimeControl \"120+1\"]\n[ECO \"C34\"]\n[Opening \"King's Gambit Accepted: MacLeod Defense\"]\n[Termination \"Normal\"]\n\n1. e4 e5 2. f4 Nc6 3. Nf3 exf4 4. d4 d5 5. exd5 Qxd5 6. Nc3 Qe6+ 7. Qe2 Qxe2+ 8. Bxe2 Bg4 9. Bxf4 Bxf3 10. Bxf3 Nxd4 11. Bxb7 Nxc2+ 12. Kd1 Nxa1 13. Bxa8 Nf6 14. Kd2 Bb4 15. Rxa1 Bxc3+ 16. bxc3 O-O 17. Bxc7 Rxa8 18. Rf1 Rc8 19. Be5 Ne4+ 20. Kd3 Nc5+ 21. Kd4 Ne6+ 22. Kd3 Rd8+ 23. Ke4 Nc5+ 24. Kf5 g6+ 25. Kf6 h6 26. Bd4 Nd7+ 27. Ke7 Rb8 28. Kxd7 Rb7+ 29. Ke8 Kh7 30. Rxf7+ Kg8 31. Rxb7 1-0\n",
+      "moves": [
+        {
+          "san": "e4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.4590790324804743,
+          "best_san": "e4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "e5",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "e5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "f4",
+          "class_label": "Slip",
+          "accuracy": 71.46486186648217,
+          "win_loss": 7.436401400525007,
+          "best_san": "Nc3",
+          "reason": "Slight inaccuracy; better was Nc3"
+        },
+        {
+          "san": "Nc6",
+          "class_label": "Theory",
+          "accuracy": 85.49326443234743,
+          "win_loss": 3.480395312540672,
+          "best_san": "d5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nf3",
+          "class_label": "Theory",
+          "accuracy": 97.5522130509621,
+          "win_loss": 0.5514816778146994,
+          "best_san": "Nc3",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "exf4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.6434381668870159,
+          "best_san": "exf4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "d4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.918985723097201,
+          "best_san": "d4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "d5",
+          "class_label": "Solid",
+          "accuracy": 89.79870500294817,
+          "win_loss": 2.3913070692403693,
+          "best_san": "Nf6",
+          "reason": "Solid move (loss 2.4%)"
+        },
+        {
+          "san": "exd5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.3681951042895264,
+          "best_san": "exd5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qxd5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.8284483443549107,
+          "best_san": "Qxd5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nc3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.5523045120612267,
+          "best_san": "Nc3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qe6+",
+          "class_label": "Error",
+          "accuracy": 68.97867532008594,
+          "win_loss": 8.214541539926344,
+          "best_san": "Bb4",
+          "reason": "Mistake; Bb4 was much stronger"
+        },
+        {
+          "san": "Qe2",
+          "class_label": "Error",
+          "accuracy": 60.05290305683263,
+          "win_loss": 11.247806712993288,
+          "best_san": "Be2",
+          "reason": "Mistake; Be2 was much stronger"
+        },
+        {
+          "san": "Qxe2+",
+          "class_label": "Slip",
+          "accuracy": 80.60939296876033,
+          "win_loss": 4.781741583203797,
+          "best_san": "Nb4",
+          "reason": "Slight inaccuracy; better was Nb4"
+        },
+        {
+          "san": "Bxe2",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.2759305456688139,
+          "best_san": "Bxe2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bg4",
+          "class_label": "Strong",
+          "accuracy": 97.95492692807551,
+          "win_loss": 0.45983230813838816,
+          "best_san": "Bd6",
+          "reason": "Solid move (loss 0.5%)"
+        },
+        {
+          "san": "Bxf4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxf4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxf3",
+          "class_label": "Error",
+          "accuracy": 67.25377777330206,
+          "win_loss": 8.77032975321189,
+          "best_san": "O-O-O",
+          "reason": "Mistake; O-O-O was much stronger"
+        },
+        {
+          "san": "Bxf3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 2.2193750461538286,
+          "best_san": "Bxf3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nxd4",
+          "class_label": "Slip",
+          "accuracy": 77.99901497811149,
+          "win_loss": 5.508766722579793,
+          "best_san": "Bd6",
+          "reason": "Slight inaccuracy; better was Bd6"
+        },
+        {
+          "san": "Bxb7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxb7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nxc2+",
+          "class_label": "Error",
+          "accuracy": 64.85256621581293,
+          "win_loss": 9.567137431647609,
+          "best_san": "Rb8",
+          "reason": "Mistake; Rb8 was much stronger"
+        },
+        {
+          "san": "Kd1",
+          "class_label": "Solid",
+          "accuracy": 94.17242703861571,
+          "win_loss": 1.3354158244074625,
+          "best_san": "Kd2",
+          "reason": "Solid move (loss 1.3%)"
+        },
+        {
+          "san": "Nxa1",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.07141383306220916,
+          "best_san": "Nxa1",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxa8",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.5025041042100042,
+          "best_san": "Bxa8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nf6",
+          "class_label": "Top Move",
+          "accuracy": 99.35423412169428,
+          "win_loss": 0.14419228260823047,
+          "best_san": "Kd7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd2",
+          "class_label": "Strong",
+          "accuracy": 97.74821535928021,
+          "win_loss": 0.5068299122244184,
+          "best_san": "Bc6",
+          "reason": "Solid move (loss 0.5%)"
+        },
+        {
+          "san": "Bb4",
+          "class_label": "Slip",
+          "accuracy": 84.20599257204587,
+          "win_loss": 3.81630718757075,
+          "best_san": "Kd7",
+          "reason": "Slight inaccuracy; better was Kd7"
+        },
+        {
+          "san": "Rxa1",
+          "class_label": "Solid",
+          "accuracy": 92.69302378926587,
+          "win_loss": 1.6871634623992833,
+          "best_san": "Bc6",
+          "reason": "Solid move (loss 1.7%)"
+        },
+        {
+          "san": "Bxc3+",
+          "class_label": "Slip",
+          "accuracy": 73.50522570903226,
+          "win_loss": 6.816924052417463,
+          "best_san": "O-O",
+          "reason": "Slight inaccuracy; better was O-O"
+        },
+        {
+          "san": "bxc3",
+          "class_label": "Slip",
+          "accuracy": 83.40220439750296,
+          "win_loss": 4.02857386547376,
+          "best_san": "Kxc3",
+          "reason": "Slight inaccuracy; better was Kxc3"
+        },
+        {
+          "san": "O-O",
+          "class_label": "Solid",
+          "accuracy": 91.76263879288598,
+          "win_loss": 1.9111662005627714,
+          "best_san": "Kd7",
+          "reason": "Solid move (loss 1.9%)"
+        },
+        {
+          "san": "Bxc7",
+          "class_label": "Error",
+          "accuracy": 28.664546869285388,
+          "win_loss": 27.00717499887326,
+          "best_san": "Bc6",
+          "reason": "Mistake; Bc6 was much stronger"
+        },
+        {
+          "san": "Rxa8",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.7400557089095514,
+          "best_san": "Rxa8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rf1",
+          "class_label": "Error",
+          "accuracy": 64.92184966708476,
+          "win_loss": 9.543755155750937,
+          "best_san": "Rb1",
+          "reason": "Mistake; Rb1 was much stronger"
+        },
+        {
+          "san": "Rc8",
+          "class_label": "Slip",
+          "accuracy": 78.01258771736244,
+          "win_loss": 5.504926387821541,
+          "best_san": "Ne4",
+          "reason": "Slight inaccuracy; better was Ne4"
+        },
+        {
+          "san": "Be5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Be5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ne4+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.5516311624139121,
+          "best_san": "Ne4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd3",
+          "class_label": "Solid",
+          "accuracy": 93.20933682740745,
+          "win_loss": 1.5637903209383097,
+          "best_san": "Kc2",
+          "reason": "Solid move (loss 1.6%)"
+        },
+        {
+          "san": "Nc5+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nc5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd4",
+          "class_label": "Top Move",
+          "accuracy": 99.58724120998897,
+          "win_loss": 0.09205189599892094,
+          "best_san": "Kc2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ne6+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Ne6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd3",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kd5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rd8+",
+          "class_label": "Strong",
+          "accuracy": 94.76280105723919,
+          "win_loss": 1.1965367650791379,
+          "best_san": "a5",
+          "reason": "Solid move (loss 1.2%)"
+        },
+        {
+          "san": "Ke4",
+          "class_label": "Error",
+          "accuracy": 67.24374128505717,
+          "win_loss": 8.773603341852002,
+          "best_san": "Bd4",
+          "reason": "Mistake; Bd4 was much stronger"
+        },
+        {
+          "san": "Nc5+",
+          "class_label": "Error",
+          "accuracy": 70.41696419188077,
+          "win_loss": 7.761169744767628,
+          "best_san": "Rd2",
+          "reason": "Mistake; Rd2 was much stronger"
+        },
+        {
+          "san": "Kf5",
+          "class_label": "Error",
+          "accuracy": 66.24236357345744,
+          "win_loss": 9.10258971916128,
+          "best_san": "Kf3",
+          "reason": "Mistake; Kf3 was much stronger"
+        },
+        {
+          "san": "g6+",
+          "class_label": "Slip",
+          "accuracy": 81.25936823272134,
+          "win_loss": 4.604237659614455,
+          "best_san": "Rd5",
+          "reason": "Slight inaccuracy; better was Rd5"
+        },
+        {
+          "san": "Kf6",
+          "class_label": "Fatal",
+          "accuracy": 25.16585706078032,
+          "win_loss": 29.681407149258867,
+          "best_san": "Kg4",
+          "reason": "Blunder dropping 30% win chance; best was Kg4"
+        },
+        {
+          "san": "h6",
+          "class_label": "Missed",
+          "accuracy": 20.12627455052756,
+          "win_loss": 34.17975920880569,
+          "best_san": "Re8",
+          "reason": "Mistake; Re8 was much stronger"
+        },
+        {
+          "san": "Bd4",
+          "class_label": "Fatal",
+          "accuracy": 8.530271914344398,
+          "win_loss": 50.0,
+          "best_san": "Ke7",
+          "reason": "Allows forced mate; Ke7 was required"
+        },
+        {
+          "san": "Nd7+",
+          "class_label": "Fatal",
+          "accuracy": 0.0,
+          "win_loss": 81.68162598857197,
+          "best_san": "Re8",
+          "reason": "Blunder dropping 82% win chance; best was Re8"
+        },
+        {
+          "san": "Ke7",
+          "class_label": "Only Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Ke7",
+          "reason": "Only legal move available"
+        },
+        {
+          "san": "Rb8",
+          "class_label": "Slip",
+          "accuracy": 83.36878961215987,
+          "win_loss": 4.037440752117902,
+          "best_san": "Rf8",
+          "reason": "Slight inaccuracy; better was Rf8"
+        },
+        {
+          "san": "Kxd7",
+          "class_label": "Slip",
+          "accuracy": 78.30310947252141,
+          "win_loss": 5.4228783938956155,
+          "best_san": "Rxf7",
+          "reason": "Slight inaccuracy; better was Rxf7"
+        },
+        {
+          "san": "Rb7+",
+          "class_label": "Solid",
+          "accuracy": 94.18876536382405,
+          "win_loss": 1.33156109118611,
+          "best_san": "f5",
+          "reason": "Solid move (loss 1.3%)"
+        },
+        {
+          "san": "Ke8",
+          "class_label": "Slip",
+          "accuracy": 84.34767113684946,
+          "win_loss": 3.779094834292465,
+          "best_san": "Kd6",
+          "reason": "Slight inaccuracy; better was Kd6"
+        },
+        {
+          "san": "Kh7",
+          "class_label": "Error",
+          "accuracy": 42.637486400958394,
+          "win_loss": 18.64876519021408,
+          "best_san": "h5",
+          "reason": "Mistake; h5 was much stronger"
+        },
+        {
+          "san": "Rxf7+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rxf7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg8",
+          "class_label": "Solid",
+          "accuracy": 87.532744936438,
+          "win_loss": 2.9580535933023597,
+          "best_san": "Rxf7",
+          "reason": "Solid move (loss 3.0%)"
+        },
+        {
+          "san": "Rxb7",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Rf8",
+          "reason": "Engine's top choice"
+        }
+      ]
+    },
+    {
+      "id": 1797854299,
+      "date": "2026.12.21",
+      "white": "paynethepayne",
+      "black": "Spider36",
+      "result": "1-0",
+      "engine": "stockfish",
+      "opening": "King's Gambit Accepted: MacLeod Defense",
+      "white_stats": {
+        "accuracy": 72.16846804763652,
+        "acpl": 137.3793103448276,
+        "est_rating": 1651,
+        "brilliant": 1,
+        "great": 0,
+        "best": 13,
+        "excellent": 4,
+        "good": 2,
+        "book": 2,
+        "inaccuracy": 3,
+        "mistake": 4,
+        "miss": 0,
+        "blunder": 2
+      },
+      "black_stats": {
+        "accuracy": 59.9654900798622,
+        "acpl": 162.14285714285714,
+        "est_rating": 1272,
+        "brilliant": 0,
+        "great": 0,
+        "best": 5,
+        "excellent": 4,
+        "good": 9,
+        "book": 2,
+        "inaccuracy": 4,
+        "mistake": 4,
+        "miss": 1,
+        "blunder": 1
+      },
+      "pgn": "[Event \"rated bullet game\"]\n[Site \"https://lichess.org/game/cUc0HtLD\"]\n[Date \"2026.12.21\"]\n[Round \"-\"]\n[White \"paynethepayne\"]\n[Black \"Spider36\"]\n[Result \"1-0\"]\n[GameId \"cUc0HtLD\"]\n[UTCDate \"2026.12.21\"]\n[UTCTime \"11:12:26\"]\n[WhiteElo \"1159\"]\n[BlackElo \"1093\"]\n[WhiteRatingDiff \"+6\"]\n[BlackRatingDiff \"-5\"]\n[Variant \"Standard\"]\n[TimeControl \"120+1\"]\n[ECO \"C34\"]\n[Opening \"King's Gambit Accepted: MacLeod Defense\"]\n[Termination \"Normal\"]\n\n1. e4 e5 2. f4 Nc6 3. Nf3 exf4 4. d4 d5 5. exd5 Qxd5 6. Nc3 Qe6+ 7. Qe2 Qxe2+ 8. Bxe2 Bg4 9. Bxf4 Bxf3 10. Bxf3 Nxd4 11. Bxb7 Nxc2+ 12. Kd1 Nxa1 13. Bxa8 Nf6 14. Kd2 Bb4 15. Rxa1 Bxc3+ 16. bxc3 O-O 17. Bxc7 Rxa8 18. Rf1 Rc8 19. Be5 Ne4+ 20. Kd3 Nc5+ 21. Kd4 Ne6+ 22. Kd3 Rd8+ 23. Ke4 Nc5+ 24. Kf5 g6+ 25. Kf6 h6 26. Bd4 Nd7+ 27. Ke7 Rb8 28. Kxd7 Rb7+ 29. Ke8 Kh7 30. Rxf7+ Kg8 31. Rxb7 1-0\n",
+      "moves": [
+        {
+          "san": "e4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "e4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "e5",
+          "class_label": "Theory",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "c5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "f4",
+          "class_label": "Slip",
+          "accuracy": 77.00901959696631,
+          "win_loss": 5.790626561268709,
+          "best_san": "Nf3",
+          "reason": "Slight inaccuracy; better was Nf3"
+        },
+        {
+          "san": "Nc6",
+          "class_label": "Slip",
+          "accuracy": 75.10766274013136,
+          "win_loss": 6.341856106264601,
+          "best_san": "exf4",
+          "reason": "Slight inaccuracy; better was exf4"
+        },
+        {
+          "san": "Nf3",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.3674274411730849,
+          "best_san": "Nf3",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "exf4",
+          "class_label": "Theory",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "f5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "d4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "d4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "d5",
+          "class_label": "Slip",
+          "accuracy": 80.03919802789504,
+          "win_loss": 4.93859570778568,
+          "best_san": "g5",
+          "reason": "Slight inaccuracy; better was g5"
+        },
+        {
+          "san": "exd5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.0903133605038846,
+          "best_san": "exd5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qxd5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Qxd5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nc3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.5470812834551779,
+          "best_san": "Nc3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qe6+",
+          "class_label": "Error",
+          "accuracy": 68.78001272460452,
+          "win_loss": 8.277872578608878,
+          "best_san": "Bb4",
+          "reason": "Mistake; Bb4 was much stronger"
+        },
+        {
+          "san": "Qe2",
+          "class_label": "Error",
+          "accuracy": 55.27771668811726,
+          "win_loss": 13.051619506903542,
+          "best_san": "Be2",
+          "reason": "Mistake; Be2 was much stronger"
+        },
+        {
+          "san": "Qxe2+",
+          "class_label": "Solid",
+          "accuracy": 92.82105163347572,
+          "win_loss": 1.656509326807587,
+          "best_san": "Nb4",
+          "reason": "Solid move (loss 1.7%)"
+        },
+        {
+          "san": "Bxe2",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxe2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bg4",
+          "class_label": "Solid",
+          "accuracy": 89.8217493573241,
+          "win_loss": 2.385614609083653,
+          "best_san": "Nb4",
+          "reason": "Solid move (loss 2.4%)"
+        },
+        {
+          "san": "Bxf4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.7326195101640423,
+          "best_san": "Bxf4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxf3",
+          "class_label": "Error",
+          "accuracy": 65.8903631678449,
+          "win_loss": 9.219362298109957,
+          "best_san": "O-O-O",
+          "reason": "Mistake; O-O-O was much stronger"
+        },
+        {
+          "san": "Bxf3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.17287123136476623,
+          "best_san": "Bxf3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nxd4",
+          "class_label": "Error",
+          "accuracy": 50.10703946544803,
+          "win_loss": 15.179141591000999,
+          "best_san": "Bd6",
+          "reason": "Mistake; Bd6 was much stronger"
+        },
+        {
+          "san": "Bxb7",
+          "class_label": "Sacrifice",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxb7",
+          "reason": "Bishop sacrifice maintaining strong advantage"
+        },
+        {
+          "san": "Nxc2+",
+          "class_label": "Error",
+          "accuracy": 54.33174699950938,
+          "win_loss": 13.42640511666674,
+          "best_san": "Rb8",
+          "reason": "Mistake; Rb8 was much stronger"
+        },
+        {
+          "san": "Kd1",
+          "class_label": "Solid",
+          "accuracy": 90.29064259921545,
+          "win_loss": 2.2700930763930245,
+          "best_san": "Kd2",
+          "reason": "Solid move (loss 2.3%)"
+        },
+        {
+          "san": "Nxa1",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.7177930103174077,
+          "best_san": "Nxa1",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxa8",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.9653159837036753,
+          "best_san": "Bxa8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nf6",
+          "class_label": "Solid",
+          "accuracy": 89.28884457976919,
+          "win_loss": 2.517616049779299,
+          "best_san": "Ne7",
+          "reason": "Solid move (loss 2.5%)"
+        },
+        {
+          "san": "Kd2",
+          "class_label": "Strong",
+          "accuracy": 95.55567429850264,
+          "win_loss": 1.0113334698685605,
+          "best_san": "Kc1",
+          "reason": "Solid move (loss 1.0%)"
+        },
+        {
+          "san": "Bb4",
+          "class_label": "Strong",
+          "accuracy": 95.67729430478163,
+          "win_loss": 0.9830565077053777,
+          "best_san": "Rg8",
+          "reason": "Solid move (loss 1.0%)"
+        },
+        {
+          "san": "Rxa1",
+          "class_label": "Top Move",
+          "accuracy": 99.87257210251688,
+          "win_loss": 0.028363728722410997,
+          "best_san": "Bc6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxc3+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kd7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "bxc3",
+          "class_label": "Strong",
+          "accuracy": 96.18038802698848,
+          "win_loss": 0.8664543959400248,
+          "best_san": "Kxc3",
+          "reason": "Solid move (loss 0.9%)"
+        },
+        {
+          "san": "O-O",
+          "class_label": "Strong",
+          "accuracy": 96.30428614093069,
+          "win_loss": 0.837829126317196,
+          "best_san": "Kd7",
+          "reason": "Solid move (loss 0.8%)"
+        },
+        {
+          "san": "Bxc7",
+          "class_label": "Error",
+          "accuracy": 26.837716422989935,
+          "win_loss": 28.364626671400053,
+          "best_san": "Bf3",
+          "reason": "Mistake; Bf3 was much stronger"
+        },
+        {
+          "san": "Rxa8",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rxa8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rf1",
+          "class_label": "Error",
+          "accuracy": 56.75121230545733,
+          "win_loss": 12.479748753573347,
+          "best_san": "Rb1",
+          "reason": "Mistake; Rb1 was much stronger"
+        },
+        {
+          "san": "Rc8",
+          "class_label": "Slip",
+          "accuracy": 84.03215216027425,
+          "win_loss": 3.862049488483727,
+          "best_san": "Ne4",
+          "reason": "Slight inaccuracy; better was Ne4"
+        },
+        {
+          "san": "Be5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.5613134903450074,
+          "best_san": "Be5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ne4+",
+          "class_label": "Solid",
+          "accuracy": 91.69346976118673,
+          "win_loss": 1.9279071532747878,
+          "best_san": "Nd7",
+          "reason": "Solid move (loss 1.9%)"
+        },
+        {
+          "san": "Kd3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.8253059923305699,
+          "best_san": "Kd3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nc5+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.4210854715202004e-14,
+          "best_san": "Nc5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd4",
+          "class_label": "Strong",
+          "accuracy": 97.95787385673182,
+          "win_loss": 0.4591629940572233,
+          "best_san": "Kc2",
+          "reason": "Solid move (loss 0.5%)"
+        },
+        {
+          "san": "Ne6+",
+          "class_label": "Solid",
+          "accuracy": 93.61370568982383,
+          "win_loss": 1.4676269200249052,
+          "best_san": "f6",
+          "reason": "Solid move (loss 1.5%)"
+        },
+        {
+          "san": "Kd3",
+          "class_label": "Solid",
+          "accuracy": 88.7054276064163,
+          "win_loss": 2.663004731969636,
+          "best_san": "Kd5",
+          "reason": "Solid move (loss 2.7%)"
+        },
+        {
+          "san": "Rd8+",
+          "class_label": "Solid",
+          "accuracy": 93.98749592063666,
+          "win_loss": 1.3790921512626895,
+          "best_san": "Rc5",
+          "reason": "Solid move (loss 1.4%)"
+        },
+        {
+          "san": "Ke4",
+          "class_label": "Slip",
+          "accuracy": 84.37488144621808,
+          "win_loss": 3.7719548512786005,
+          "best_san": "Bd4",
+          "reason": "Slight inaccuracy; better was Bd4"
+        },
+        {
+          "san": "Nc5+",
+          "class_label": "Solid",
+          "accuracy": 90.54029900968965,
+          "win_loss": 2.2088212943691516,
+          "best_san": "Rd2",
+          "reason": "Solid move (loss 2.2%)"
+        },
+        {
+          "san": "Kf5",
+          "class_label": "Slip",
+          "accuracy": 79.62688262620858,
+          "win_loss": 5.052690086044471,
+          "best_san": "Ke3",
+          "reason": "Slight inaccuracy; better was Ke3"
+        },
+        {
+          "san": "g6+",
+          "class_label": "Solid",
+          "accuracy": 86.8960320765242,
+          "win_loss": 3.1198535736316657,
+          "best_san": "Rd5",
+          "reason": "Solid move (loss 3.1%)"
+        },
+        {
+          "san": "Kf6",
+          "class_label": "Fatal",
+          "accuracy": 13.594469456243447,
+          "win_loss": 41.73794888257263,
+          "best_san": "Kg4",
+          "reason": "Blunder dropping 42% win chance; best was Kg4"
+        },
+        {
+          "san": "h6",
+          "class_label": "Missed",
+          "accuracy": 11.056225983367225,
+          "win_loss": 45.50936760663415,
+          "best_san": "Re8",
+          "reason": "Mistake; Re8 was much stronger"
+        },
+        {
+          "san": "Bd4",
+          "class_label": "Fatal",
+          "accuracy": 7.247891240077632,
+          "win_loss": 52.66697440308632,
+          "best_san": "Ke7",
+          "reason": "Allows forced mate; Ke7 was required"
+        },
+        {
+          "san": "Nd7+",
+          "class_label": "Fatal",
+          "accuracy": 0.0,
+          "win_loss": 92.51770618720677,
+          "best_san": "Re8",
+          "reason": "Blunder dropping 93% win chance; best was Re8"
+        },
+        {
+          "san": "Ke7",
+          "class_label": "Only Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Ke7",
+          "reason": "Only legal move available"
+        },
+        {
+          "san": "Rb8",
+          "class_label": "Strong",
+          "accuracy": 98.14517785261371,
+          "win_loss": 0.4166619926599111,
+          "best_san": "Rf8",
+          "reason": "Solid move (loss 0.4%)"
+        },
+        {
+          "san": "Kxd7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.6723595299340559,
+          "best_san": "Kxd7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rb7+",
+          "class_label": "Strong",
+          "accuracy": 97.97815278241366,
+          "win_loss": 0.4545577207011817,
+          "best_san": "Rb2",
+          "reason": "Solid move (loss 0.5%)"
+        },
+        {
+          "san": "Ke8",
+          "class_label": "Strong",
+          "accuracy": 95.5264238208379,
+          "win_loss": 1.0181394772026806,
+          "best_san": "Kc8",
+          "reason": "Solid move (loss 1.0%)"
+        },
+        {
+          "san": "Kh7",
+          "class_label": "Slip",
+          "accuracy": 77.1684641721776,
+          "win_loss": 5.744997041989393,
+          "best_san": "g5",
+          "reason": "Slight inaccuracy; better was g5"
+        },
+        {
+          "san": "Rxf7+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rxf7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg8",
+          "class_label": "Solid",
+          "accuracy": 89.54021602908607,
+          "win_loss": 2.4552563658567763,
+          "best_san": "Rxf7",
+          "reason": "Solid move (loss 2.5%)"
+        },
+        {
+          "san": "Rxb7",
+          "class_label": "Error",
+          "accuracy": 89.5402160290861,
+          "win_loss": 2.455256365856769,
+          "best_san": "Rf8",
+          "reason": "Missed forced mate with Rf8"
+        }
+      ]
+    },
+    {
+      "id": 1797852300,
+      "date": "2026.12.21",
+      "white": "MrBoulababa",
+      "black": "paynethepayne",
+      "result": "1-0",
+      "engine": "stockfish",
+      "opening": "Scotch Game: Lolli Variation",
+      "white_stats": {
+        "accuracy": 85.30281898375651,
+        "acpl": 99.07142857142856,
+        "est_rating": 2101,
+        "brilliant": 0,
+        "great": 0,
+        "best": 40,
+        "excellent": 11,
+        "good": 9,
+        "book": 5,
+        "inaccuracy": 2,
+        "mistake": 6,
+        "miss": 1,
+        "blunder": 1
+      },
+      "black_stats": {
+        "accuracy": 83.50793774537964,
+        "acpl": 138.73239436619718,
+        "est_rating": 1919,
+        "brilliant": 0,
+        "great": 1,
+        "best": 43,
+        "excellent": 11,
+        "good": 5,
+        "book": 3,
+        "inaccuracy": 3,
+        "mistake": 3,
+        "miss": 1,
+        "blunder": 4
+      },
+      "pgn": "[Event \"rated bullet game\"]\n[Site \"https://lichess.org/game/iWqASc1W\"]\n[Date \"2026.12.21\"]\n[Round \"-\"]\n[White \"MrBoulababa\"]\n[Black \"paynethepayne\"]\n[Result \"1-0\"]\n[GameId \"iWqASc1W\"]\n[UTCDate \"2026.12.21\"]\n[UTCTime \"11:16:34\"]\n[WhiteElo \"1138\"]\n[BlackElo \"1165\"]\n[WhiteRatingDiff \"+6\"]\n[BlackRatingDiff \"-8\"]\n[Variant \"Standard\"]\n[TimeControl \"120+1\"]\n[ECO \"C45\"]\n[Opening \"Scotch Game\"]\n[Termination \"Normal\"]\n\n1. e4 e5 2. Nf3 Nc6 3. d4 exd4 4. Nxd4 Nxd4 5. Qxd4 b6 6. Nc3 Bb7 7. f3 Nf6 8. Bg5 Bc5 9. Qd3 h6 10. Bh4 O-O 11. O-O-O d5 12. exd5 Bxd5 13. Nxd5 Qxd5 14. Bxf6 Qxd3 15. Bxd3 gxf6 16. h4 Rad8 17. g4 Rd4 18. g5 fxg5 19. hxg5 hxg5 20. Rh7 f6 21. Rdh1 Rh4 22. R7xh4 gxh4 23. Rxh4 Re8 24. Rh1 Be3+ 25. Kb1 Kf7 26. Rh7+ Ke6 27. Rh1 c5 28. f4 Bxf4 29. Re1+ Kd7 30. Bf5+ Kd8 31. Rd1+ Ke7 32. Bg6 Rg8 33. Re1+ Kd6 34. Bf7 Rf8 35. Bg6 b5 36. Bf5 Kd5 37. b3 b4 38. Rd1+ Kc6 39. Re1 Kb5 40. Be6 Re8 41. Bc4+ Ka5 42. Rxe8 Kb6 43. Re6+ Kc7 44. Rxf6 Kd8 45. Rxf4 Ke7 46. Rf5 Kd6 47. Rh5 a6 48. Rh6+ Kc7 49. Rxa6 Kb7 50. Rh6 Kc7 51. Kb2 Kd7 52. c3 Ke7 53. cxb4 cxb4 54. a3 bxa3+ 55. Kxa3 Kf8 56. Re6 Kg7 57. Re1 Kf8 58. b4 Kg7 59. b5 Kh8 60. b6 Kg7 61. b7 Kg6 62. b8=Q Kg5 63. Qb5+ Kg4 64. Be6+ Kg3 65. Qb3+ Kf4 66. Rc1 Ke5 67. Rc5+ Kd6 68. Qb6+ Ke7 69. Rc7+ Kf6 70. Bb3+ Kf5 71. Rc4 Kg5 72. Qb5+ Kf6 73. Rc6+ Ke7 74. Qb7+ Ke8 75. Rc8# 1-0\n",
+      "moves": [
+        {
+          "san": "e4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "e4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "e5",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "e5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nf3",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nf3",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nc6",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nc6",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "d4",
+          "class_label": "Theory",
+          "accuracy": 90.92322815238684,
+          "win_loss": 2.1151576211728127,
+          "best_san": "Bc4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "exd4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.18408819276693575,
+          "best_san": "exd4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nxd4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nxd4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nxd4",
+          "class_label": "Slip",
+          "accuracy": 77.47088337472809,
+          "win_loss": 5.658699582686111,
+          "best_san": "Nf6",
+          "reason": "Slight inaccuracy; better was Nf6"
+        },
+        {
+          "san": "Qxd4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Qxd4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "b6",
+          "class_label": "Error",
+          "accuracy": 68.33170470467488,
+          "win_loss": 8.421432268562164,
+          "best_san": "Qf6",
+          "reason": "Mistake; Qf6 was much stronger"
+        },
+        {
+          "san": "Nc3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nc3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bb7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.9869406538626038,
+          "best_san": "Bb7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "f3",
+          "class_label": "Error",
+          "accuracy": 65.59333419718217,
+          "win_loss": 9.31836263998433,
+          "best_san": "Nb5",
+          "reason": "Mistake; Nb5 was much stronger"
+        },
+        {
+          "san": "Nf6",
+          "class_label": "Slip",
+          "accuracy": 81.27775366782916,
+          "win_loss": 4.599236616361523,
+          "best_san": "Qf6",
+          "reason": "Slight inaccuracy; better was Qf6"
+        },
+        {
+          "san": "Bg5",
+          "class_label": "Solid",
+          "accuracy": 94.28679835202426,
+          "win_loss": 1.30844555240121,
+          "best_san": "Bf4",
+          "reason": "Solid move (loss 1.3%)"
+        },
+        {
+          "san": "Bc5",
+          "class_label": "Strong",
+          "accuracy": 98.05120731345986,
+          "win_loss": 0.43797494240858725,
+          "best_san": "Bd6",
+          "reason": "Solid move (loss 0.4%)"
+        },
+        {
+          "san": "Qd3",
+          "class_label": "Error",
+          "accuracy": 70.230194982304,
+          "win_loss": 7.819539249502427,
+          "best_san": "Qe5",
+          "reason": "Mistake; Qe5 was much stronger"
+        },
+        {
+          "san": "h6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.5493220655922784,
+          "best_san": "h6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bh4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.18300742077590115,
+          "best_san": "Bh4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "O-O",
+          "class_label": "Solid",
+          "accuracy": 90.2555158633424,
+          "win_loss": 2.2787271678043695,
+          "best_san": "Qe7",
+          "reason": "Solid move (loss 2.3%)"
+        },
+        {
+          "san": "O-O-O",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.09072627226215246,
+          "best_san": "O-O-O",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "d5",
+          "class_label": "Error",
+          "accuracy": 66.44757530220626,
+          "win_loss": 9.03478575257214,
+          "best_san": "Re8",
+          "reason": "Mistake; Re8 was much stronger"
+        },
+        {
+          "san": "exd5",
+          "class_label": "Slip",
+          "accuracy": 84.38400227394472,
+          "win_loss": 3.7695620434283086,
+          "best_san": "e5",
+          "reason": "Slight inaccuracy; better was e5"
+        },
+        {
+          "san": "Bxd5",
+          "class_label": "Fatal",
+          "accuracy": 23.418853956927755,
+          "win_loss": 31.14312331351944,
+          "best_san": "Re8",
+          "reason": "Blunder dropping 31% win chance; best was Re8"
+        },
+        {
+          "san": "Nxd5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nxd5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qxd5",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "g5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxf6",
+          "class_label": "Error",
+          "accuracy": 16.581915957818886,
+          "win_loss": 37.97091313311179,
+          "best_san": "Qxd5",
+          "reason": "Mistake; Qxd5 was much stronger"
+        },
+        {
+          "san": "Qxd3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Qxd3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxd3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.09197705588128002,
+          "best_san": "Bxd3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "gxf6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.7355024211346617,
+          "best_san": "gxf6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "h4",
+          "class_label": "Solid",
+          "accuracy": 93.59695180675035,
+          "win_loss": 1.4716031941141097,
+          "best_san": "c3",
+          "reason": "Solid move (loss 1.5%)"
+        },
+        {
+          "san": "Rad8",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Rfe8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "g4",
+          "class_label": "Strong",
+          "accuracy": 97.9531011195711,
+          "win_loss": 0.46024700028844734,
+          "best_san": "c3",
+          "reason": "Solid move (loss 0.5%)"
+        },
+        {
+          "san": "Rd4",
+          "class_label": "Strong",
+          "accuracy": 96.74470663783232,
+          "win_loss": 0.7363627559966304,
+          "best_san": "Rd6",
+          "reason": "Solid move (loss 0.7%)"
+        },
+        {
+          "san": "g5",
+          "class_label": "Solid",
+          "accuracy": 91.67322077261124,
+          "win_loss": 1.9328103176628917,
+          "best_san": "c3",
+          "reason": "Solid move (loss 1.9%)"
+        },
+        {
+          "san": "fxg5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.1043956656673402,
+          "best_san": "fxg5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "hxg5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "hxg5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "hxg5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "hxg5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rh7",
+          "class_label": "Fatal",
+          "accuracy": 13.939386696667484,
+          "win_loss": 41.270120735838034,
+          "best_san": "Rh5",
+          "reason": "Blunder dropping 41% win chance; best was Rh5"
+        },
+        {
+          "san": "f6",
+          "class_label": "Missed",
+          "accuracy": 13.201760542571778,
+          "win_loss": 42.28246512950951,
+          "best_san": "Rxd3",
+          "reason": "Mistake; Rxd3 was much stronger"
+        },
+        {
+          "san": "Rdh1",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rdh1",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rh4",
+          "class_label": "Strong",
+          "accuracy": 98.76687160170592,
+          "win_loss": 0.2761550639936843,
+          "best_san": "Rfd8",
+          "reason": "Solid move (loss 0.3%)"
+        },
+        {
+          "san": "R7xh4",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "R1xh4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "gxh4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.2761438322936627,
+          "best_san": "gxh4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rxh4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.46024700028844734,
+          "best_san": "Rxh4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Re8",
+          "class_label": "Strong",
+          "accuracy": 97.14587355781336,
+          "win_loss": 0.6443283299520957,
+          "best_san": "Be3",
+          "reason": "Solid move (loss 0.6%)"
+        },
+        {
+          "san": "Rh1",
+          "class_label": "Strong",
+          "accuracy": 97.9531972686535,
+          "win_loss": 0.460225161957311,
+          "best_san": "Kd2",
+          "reason": "Solid move (loss 0.5%)"
+        },
+        {
+          "san": "Be3+",
+          "class_label": "Strong",
+          "accuracy": 97.54880173126892,
+          "win_loss": 0.5522595880018457,
+          "best_san": "Bd6",
+          "reason": "Solid move (loss 0.6%)"
+        },
+        {
+          "san": "Kb1",
+          "class_label": "Strong",
+          "accuracy": 96.34506835591192,
+          "win_loss": 0.8284146519955513,
+          "best_san": "Kd1",
+          "reason": "Solid move (loss 0.8%)"
+        },
+        {
+          "san": "Kf7",
+          "class_label": "Strong",
+          "accuracy": 98.359153099811,
+          "win_loss": 0.368205088000316,
+          "best_san": "Re5",
+          "reason": "Solid move (loss 0.4%)"
+        },
+        {
+          "san": "Rh7+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rh7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ke6",
+          "class_label": "Strong",
+          "accuracy": 96.34579814290184,
+          "win_loss": 0.8282462175997836,
+          "best_san": "Kg8",
+          "reason": "Solid move (loss 0.8%)"
+        },
+        {
+          "san": "Rh1",
+          "class_label": "Solid",
+          "accuracy": 90.16540189290276,
+          "win_loss": 2.3008918826414586,
+          "best_san": "Rxc7",
+          "reason": "Solid move (loss 2.3%)"
+        },
+        {
+          "san": "c5",
+          "class_label": "Solid",
+          "accuracy": 94.37126508611344,
+          "win_loss": 1.2885474889699609,
+          "best_san": "Re7",
+          "reason": "Solid move (loss 1.3%)"
+        },
+        {
+          "san": "f4",
+          "class_label": "Strong",
+          "accuracy": 96.7445763559672,
+          "win_loss": 0.7363927048281766,
+          "best_san": "c3",
+          "reason": "Solid move (loss 0.7%)"
+        },
+        {
+          "san": "Bxf4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.18408819276693575,
+          "best_san": "Bxf4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Re1+",
+          "class_label": "Strong",
+          "accuracy": 98.35934616763224,
+          "win_loss": 0.3681614119301528,
+          "best_san": "c3",
+          "reason": "Solid move (loss 0.4%)"
+        },
+        {
+          "san": "Kd7",
+          "class_label": "Fatal",
+          "accuracy": 11.45489417898338,
+          "win_loss": 44.87445861759472,
+          "best_san": "Be5",
+          "reason": "Blunder dropping 45% win chance; best was Be5"
+        },
+        {
+          "san": "Bf5+",
+          "class_label": "Missed",
+          "accuracy": 11.81074191455769,
+          "win_loss": 44.32219902959285,
+          "best_san": "Bb5",
+          "reason": "Mistake; Bb5 was much stronger"
+        },
+        {
+          "san": "Kd8",
+          "class_label": "Critical",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kd8",
+          "reason": "Only move to keep control (alternatives drop 44%)"
+        },
+        {
+          "san": "Rd1+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Rxe8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ke7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.09205189599892094,
+          "best_san": "Ke7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bg6",
+          "class_label": "Strong",
+          "accuracy": 97.14587355781336,
+          "win_loss": 0.6443283299520957,
+          "best_san": "a4",
+          "reason": "Solid move (loss 0.6%)"
+        },
+        {
+          "san": "Rg8",
+          "class_label": "Top Move",
+          "accuracy": 99.17633311415828,
+          "win_loss": 0.18408132966366253,
+          "best_san": "Rh8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Re1+",
+          "class_label": "Strong",
+          "accuracy": 96.34601704146414,
+          "win_loss": 0.8281956961848493,
+          "best_san": "Bd3",
+          "reason": "Solid move (loss 0.8%)"
+        },
+        {
+          "san": "Kd6",
+          "class_label": "Strong",
+          "accuracy": 97.14680807273288,
+          "win_loss": 0.6441143665211868,
+          "best_san": "Be5",
+          "reason": "Solid move (loss 0.6%)"
+        },
+        {
+          "san": "Bf7",
+          "class_label": "Solid",
+          "accuracy": 92.8259051951276,
+          "win_loss": 1.655348026817833,
+          "best_san": "Bd3",
+          "reason": "Solid move (loss 1.7%)"
+        },
+        {
+          "san": "Rf8",
+          "class_label": "Solid",
+          "accuracy": 91.29937545081116,
+          "win_loss": 2.023523164768527,
+          "best_san": "Rg3",
+          "reason": "Solid move (loss 2.0%)"
+        },
+        {
+          "san": "Bg6",
+          "class_label": "Strong",
+          "accuracy": 94.76401114056564,
+          "win_loss": 1.1962529668114217,
+          "best_san": "Re6",
+          "reason": "Solid move (loss 1.2%)"
+        },
+        {
+          "san": "b5",
+          "class_label": "Strong",
+          "accuracy": 98.76774356389204,
+          "win_loss": 0.27595859714656257,
+          "best_san": "Be5",
+          "reason": "Solid move (loss 0.3%)"
+        },
+        {
+          "san": "Bf5",
+          "class_label": "Strong",
+          "accuracy": 97.95470739628784,
+          "win_loss": 0.45988216954815186,
+          "best_san": "Re8",
+          "reason": "Solid move (loss 0.5%)"
+        },
+        {
+          "san": "Kd5",
+          "class_label": "Strong",
+          "accuracy": 97.55044257461118,
+          "win_loss": 0.5518854102392154,
+          "best_san": "b4",
+          "reason": "Solid move (loss 0.6%)"
+        },
+        {
+          "san": "b3",
+          "class_label": "Error",
+          "accuracy": 64.78495101909262,
+          "win_loss": 9.589979667836609,
+          "best_san": "c3",
+          "reason": "Mistake; c3 was much stronger"
+        },
+        {
+          "san": "b4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.4400578902812313,
+          "best_san": "b4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rd1+",
+          "class_label": "Slip",
+          "accuracy": 81.08553480559736,
+          "win_loss": 4.651576189210651,
+          "best_san": "Be6",
+          "reason": "Slight inaccuracy; better was Be6"
+        },
+        {
+          "san": "Kc6",
+          "class_label": "Error",
+          "accuracy": 68.65834320730985,
+          "win_loss": 8.316745633756618,
+          "best_san": "Ke5",
+          "reason": "Mistake; Ke5 was much stronger"
+        },
+        {
+          "san": "Re1",
+          "class_label": "Solid",
+          "accuracy": 90.38822852368408,
+          "win_loss": 2.246123643564758,
+          "best_san": "a3",
+          "reason": "Solid move (loss 2.2%)"
+        },
+        {
+          "san": "Kb5",
+          "class_label": "Slip",
+          "accuracy": 74.44999780331253,
+          "win_loss": 6.53564394077943,
+          "best_san": "Kd5",
+          "reason": "Slight inaccuracy; better was Kd5"
+        },
+        {
+          "san": "Be6",
+          "class_label": "Solid",
+          "accuracy": 87.6510640227028,
+          "win_loss": 2.9281118090014786,
+          "best_san": "Re6",
+          "reason": "Solid move (loss 2.9%)"
+        },
+        {
+          "san": "Re8",
+          "class_label": "Fatal",
+          "accuracy": 9.853255081417558,
+          "win_loss": 47.53901121125753,
+          "best_san": "Kc6",
+          "reason": "Blunder dropping 48% win chance; best was Kc6"
+        },
+        {
+          "san": "Bc4+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.07876918812044664,
+          "best_san": "Bc4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ka5",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kb6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rxe8",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.3977241828436604,
+          "best_san": "Rxe8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kb6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kb6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Re6+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "c3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kc7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kc7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rxf6",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Bd5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd8",
+          "class_label": "Solid",
+          "accuracy": 88.20249749028588,
+          "win_loss": 2.789078848149238,
+          "best_san": "Bd2",
+          "reason": "Solid move (loss 2.8%)"
+        },
+        {
+          "san": "Rxf4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.18139365612897507,
+          "best_san": "Rxf4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ke7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.18139365612896796,
+          "best_san": "Ke7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rf5",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Rf7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd6",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kd7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rh5",
+          "class_label": "Top Move",
+          "accuracy": 99.72689707085117,
+          "win_loss": 0.06085750983609728,
+          "best_san": "Bd5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "a6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.06085750983609728,
+          "best_san": "a6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rh6+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rh6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kc7",
+          "class_label": "Solid",
+          "accuracy": 86.40196305563984,
+          "win_loss": 3.246195379362504,
+          "best_san": "Ke7",
+          "reason": "Solid move (loss 3.2%)"
+        },
+        {
+          "san": "Rxa6",
+          "class_label": "Solid",
+          "accuracy": 89.89678484046465,
+          "win_loss": 2.3670889718835326,
+          "best_san": "a4",
+          "reason": "Solid move (loss 2.4%)"
+        },
+        {
+          "san": "Kb7",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kd8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rh6",
+          "class_label": "Strong",
+          "accuracy": 98.17758738379796,
+          "win_loss": 0.40931594662031046,
+          "best_san": "Rg6",
+          "reason": "Solid move (loss 0.4%)"
+        },
+        {
+          "san": "Kc7",
+          "class_label": "Strong",
+          "accuracy": 95.25551003735713,
+          "win_loss": 1.0812717834706973,
+          "best_san": "Kc8",
+          "reason": "Solid move (loss 1.1%)"
+        },
+        {
+          "san": "Kb2",
+          "class_label": "Top Move",
+          "accuracy": 99.71625390452309,
+          "win_loss": 0.06323334164518712,
+          "best_san": "c3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kd7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "c3",
+          "class_label": "Strong",
+          "accuracy": 97.66850602425276,
+          "win_loss": 0.524978219082854,
+          "best_san": "Re6",
+          "reason": "Solid move (loss 0.5%)"
+        },
+        {
+          "san": "Ke7",
+          "class_label": "Fatal",
+          "accuracy": 79.4563106551479,
+          "win_loss": 5.10005636521646,
+          "best_san": "Kc7",
+          "reason": "Allows forced mate; Kc7 was required"
+        },
+        {
+          "san": "cxb4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "cxb4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "cxb4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "cxb4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "a3",
+          "class_label": "Solid",
+          "accuracy": 88.41930203370777,
+          "win_loss": 2.734645575304924,
+          "best_san": "Bd5",
+          "reason": "Solid move (loss 2.7%)"
+        },
+        {
+          "san": "bxa3+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 5.189901941161693,
+          "best_san": "bxa3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kxa3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kxa3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kf8",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kf8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Re6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Re6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg7",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kf7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Re1",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "b4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kf8",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kg6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "b4",
+          "class_label": "Error",
+          "accuracy": 81.60203778411298,
+          "win_loss": 4.511206244481713,
+          "best_san": "Re6",
+          "reason": "Missed forced mate with Re6"
+        },
+        {
+          "san": "Kg7",
+          "class_label": "Only Move",
+          "accuracy": 100.0,
+          "win_loss": 4.511206244481713,
+          "best_san": "Kg7",
+          "reason": "Only legal move available"
+        },
+        {
+          "san": "b5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "b5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kh8",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kf6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "b6",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Rg1",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kg7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "b7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "b7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg6",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kf6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "b8=Q",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "b8=Q",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kg5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qb5+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Qf8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg4",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kf4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Be6+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Qe5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg3",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kh4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qb3+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Qe2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kf4",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kf2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rc1",
+          "class_label": "Error",
+          "accuracy": 89.5402160290861,
+          "win_loss": 2.455256365856769,
+          "best_san": "Qe3",
+          "reason": "Missed forced mate with Qe3"
+        },
+        {
+          "san": "Ke5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 2.4552563658567763,
+          "best_san": "Ke5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rc5+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rc5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd6",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kf6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qb6+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Qd5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ke7",
+          "class_label": "Only Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Ke7",
+          "reason": "Only legal move available"
+        },
+        {
+          "san": "Rc7+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Bf5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kf6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kf6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bb3+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Qe3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kf5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kf5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rc4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rc4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg5",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Ke5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qb5+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Bc2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kf6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kf6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rc6+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rc6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ke7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Ke7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qb7+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Qb7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ke8",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Ke8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rc8#",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rc8",
+          "reason": "Engine's top choice"
+        }
+      ]
+    },
+    {
+      "id": 1797794189,
+      "date": "Unknown",
+      "white": "White",
+      "black": "Black",
+      "result": "*",
+      "engine": "stockfish",
+      "opening": "King's Gambit Accepted: Bishop's Gambit",
+      "white_stats": {
+        "accuracy": 91.08240953797268,
+        "acpl": 30.571428571428573,
+        "est_rating": 2479,
+        "brilliant": 1,
+        "great": 1,
+        "best": 6,
+        "excellent": 0,
+        "good": 2,
+        "book": 2,
+        "inaccuracy": 2,
+        "mistake": 2,
+        "miss": 0,
+        "blunder": 0
+      },
+      "black_stats": {
+        "accuracy": 73.56488730270958,
+        "acpl": 112.23076923076924,
+        "est_rating": 1773,
+        "brilliant": 0,
+        "great": 1,
+        "best": 6,
+        "excellent": 2,
+        "good": 0,
+        "book": 2,
+        "inaccuracy": 2,
+        "mistake": 1,
+        "miss": 0,
+        "blunder": 1
+      },
+      "pgn": "[Event \"Rukh analysis\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 e5 2. f4 exf4 3. Bc4 Be7 4. Ne2 Bh4+ 5. g3 fxg3 6. hxg3 Bf6 7. d4 d6 8. Nf4 Nc6 9. c3 Bg5 10. Nh5 g6 11. O-O Nh6 12. Nf6+ Bxf6 13. Bxh6 Bh3 14. Rf2 Bg5 15. Qf3 Bxh6 16. Qxf7# *\n",
+      "moves": [
+        {
+          "san": "e4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 1.00994669695541,
+          "best_san": "e4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "e5",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 1.4682430741901342,
+          "best_san": "e5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "f4",
+          "class_label": "Slip",
+          "accuracy": 69.39646049946639,
+          "win_loss": 8.081924155716777,
+          "best_san": "Nf3",
+          "reason": "Slight inaccuracy; better was Nf3"
+        },
+        {
+          "san": "exf4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "exf4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Bc4",
+          "class_label": "Theory",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Nf3",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Be7",
+          "class_label": "Slip",
+          "accuracy": 80.31553729550751,
+          "win_loss": 4.86244414145996,
+          "best_san": "d6",
+          "reason": "Slight inaccuracy; better was d6"
+        },
+        {
+          "san": "Ne2",
+          "class_label": "Error",
+          "accuracy": 71.29301254140046,
+          "win_loss": 7.489347771945546,
+          "best_san": "Nc3",
+          "reason": "Mistake; Nc3 was much stronger"
+        },
+        {
+          "san": "Bh4+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.7210431398356789,
+          "best_san": "Bh4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "g3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "g3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "fxg3",
+          "class_label": "Slip",
+          "accuracy": 76.12349405249776,
+          "win_loss": 6.045707598254211,
+          "best_san": "d5",
+          "reason": "Slight inaccuracy; better was d5"
+        },
+        {
+          "san": "hxg3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "hxg3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bf6",
+          "class_label": "Strong",
+          "accuracy": 95.15928566926284,
+          "win_loss": 1.103737228805791,
+          "best_san": "Be7",
+          "reason": "Solid move (loss 1.1%)"
+        },
+        {
+          "san": "d4",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Nbc3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "d6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.45939632810366504,
+          "best_san": "d6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nf4",
+          "class_label": "Solid",
+          "accuracy": 93.59903081878,
+          "win_loss": 1.471109735466193,
+          "best_san": "Nbc3",
+          "reason": "Solid move (loss 1.5%)"
+        },
+        {
+          "san": "Nc6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nc6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "c3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "c3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bg5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bg5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nh5",
+          "class_label": "Solid",
+          "accuracy": 92.43829907057304,
+          "win_loss": 1.7482750046116635,
+          "best_san": "O-O",
+          "reason": "Solid move (loss 1.7%)"
+        },
+        {
+          "san": "g6",
+          "class_label": "Error",
+          "accuracy": 29.75120631162958,
+          "win_loss": 26.236202242916384,
+          "best_san": "Qe7",
+          "reason": "Mistake; Qe7 was much stronger"
+        },
+        {
+          "san": "O-O",
+          "class_label": "Slip",
+          "accuracy": 77.15619954603636,
+          "win_loss": 5.748503690821693,
+          "best_san": "Bxf7",
+          "reason": "Slight inaccuracy; better was Bxf7"
+        },
+        {
+          "san": "Nh6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nh6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nf6+",
+          "class_label": "Sacrifice",
+          "accuracy": 100.0,
+          "win_loss": 0.23785530371324623,
+          "best_san": "Nf6",
+          "reason": "Knight sacrifice maintaining strong advantage"
+        },
+        {
+          "san": "Bxf6",
+          "class_label": "Critical",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxf6",
+          "reason": "Only move to keep control (alternatives drop 27%)"
+        },
+        {
+          "san": "Bxh6",
+          "class_label": "Critical",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxh6",
+          "reason": "Only move to keep control (alternatives drop 55%)"
+        },
+        {
+          "san": "Bh3",
+          "class_label": "Strong",
+          "accuracy": 98.2539062883566,
+          "win_loss": 0.3920265395931608,
+          "best_san": "Na5",
+          "reason": "Solid move (loss 0.4%)"
+        },
+        {
+          "san": "Rf2",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rf2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bg5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bg5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qf3",
+          "class_label": "Error",
+          "accuracy": 56.842889540554914,
+          "win_loss": 12.444634541581266,
+          "best_san": "Bg7",
+          "reason": "Mistake; Bg7 was much stronger"
+        },
+        {
+          "san": "Bxh6",
+          "class_label": "Fatal",
+          "accuracy": 11.231625573037736,
+          "win_loss": 45.22786599183324,
+          "best_san": "f5",
+          "reason": "Allows forced mate; f5 was required"
+        },
+        {
+          "san": "Qxf7#",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Qxf7",
+          "reason": "Engine's top choice"
+        }
+      ]
+    },
+    {
+      "id": 1797793334,
+      "date": "Unknown",
+      "white": "White",
+      "black": "Black",
+      "result": "*",
+      "engine": "koivisto",
+      "opening": "Ruy Lopez: Morphy Defense, Anderssen Variation",
+      "white_stats": {
+        "accuracy": 88.01449106110013,
+        "acpl": 226.04166666666663,
+        "est_rating": 1721,
+        "brilliant": 0,
+        "great": 0,
+        "best": 9,
+        "excellent": 2,
+        "good": 8,
+        "book": 5,
+        "inaccuracy": 3,
+        "mistake": 2,
+        "miss": 0,
+        "blunder": 0
+      },
+      "black_stats": {
+        "accuracy": 96.60330228373846,
+        "acpl": 99.56,
+        "est_rating": 2370,
+        "brilliant": 0,
+        "great": 0,
+        "best": 17,
+        "excellent": 1,
+        "good": 5,
+        "book": 4,
+        "inaccuracy": 0,
+        "mistake": 1,
+        "miss": 1,
+        "blunder": 0
+      },
+      "pgn": "[Event \"Rukh analysis\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. d3 Bc5 6. O-O d6 7. Be3 b5 8. Bxc5 dxc5 9. Bb3 O-O 10. a3 Qd6 11. Nbd2 h6 12. Re1 Rb8 13. Ba2 Nh5 14. c4 b4 15. axb4 Rxb4 16. Qe2 Rxb2 17. Reb1 Nf4 18. Qe1 Rb6 19. Rxb6 cxb6 20. g3 Nxd3 21. Qe3 Ndb4 22. Qb3 h5 23. Nb1 Qf6 24. Na3 Nd4 25. Rc1 Ne2+ 26. Kf1 Nxc1 27. Qb1 Qxf3 28. Qxc1 Nxa2 29. Qa1 Bh3+ *\n",
+      "moves": [
+        {
+          "san": "e4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "e4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "e5",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "e5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nf3",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nf3",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nc6",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.8216072016665521,
+          "best_san": "Nc6",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Bb5",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 1.2790577084048778,
+          "best_san": "Bb5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "a6",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.9142054312458968,
+          "best_san": "a6",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Ba4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.2739652383248554,
+          "best_san": "Ba4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nf6",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nf6",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "d3",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "d3",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Bc5",
+          "class_label": "Top Move",
+          "accuracy": 99.58814720161574,
+          "win_loss": 0.0918493915771208,
+          "best_san": "b5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "O-O",
+          "class_label": "Top Move",
+          "accuracy": 99.58814720161574,
+          "win_loss": 0.0918493915771208,
+          "best_san": "Bxc6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "d6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "d6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Be3",
+          "class_label": "Solid",
+          "accuracy": 93.2053336235067,
+          "win_loss": 1.5647443428329595,
+          "best_san": "c3",
+          "reason": "Solid move (loss 1.6%)"
+        },
+        {
+          "san": "b5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.0124679088797848,
+          "best_san": "b5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxc5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxc5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "dxc5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "dxc5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bb3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bb3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "O-O",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "O-O",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "a3",
+          "class_label": "Strong",
+          "accuracy": 97.95450155684402,
+          "win_loss": 0.45992892116689177,
+          "best_san": "h3",
+          "reason": "Solid move (loss 0.5%)"
+        },
+        {
+          "san": "Qd6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.8280104861454518,
+          "best_san": "Qd6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nbd2",
+          "class_label": "Solid",
+          "accuracy": 92.06216442699407,
+          "win_loss": 1.8388126333658903,
+          "best_san": "h3",
+          "reason": "Solid move (loss 1.8%)"
+        },
+        {
+          "san": "h6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "h6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Re1",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.09178098616410324,
+          "best_san": "Re1",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rb8",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rb8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ba2",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Nf1",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nh5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nh5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "c4",
+          "class_label": "Error",
+          "accuracy": 32.13705745241549,
+          "win_loss": 24.629123313590696,
+          "best_san": "Bd5",
+          "reason": "Mistake; Bd5 was much stronger"
+        },
+        {
+          "san": "b4",
+          "class_label": "Missed",
+          "accuracy": 71.49948679638092,
+          "win_loss": 7.425748299165463,
+          "best_san": "Nf4",
+          "reason": "Mistake; Nf4 was much stronger"
+        },
+        {
+          "san": "axb4",
+          "class_label": "Slip",
+          "accuracy": 82.22777351412938,
+          "win_loss": 4.342291411170727,
+          "best_san": "d4",
+          "reason": "Slight inaccuracy; better was d4"
+        },
+        {
+          "san": "Rxb4",
+          "class_label": "Solid",
+          "accuracy": 93.48995269948064,
+          "win_loss": 1.4970140216529586,
+          "best_san": "Nxb4",
+          "reason": "Solid move (loss 1.5%)"
+        },
+        {
+          "san": "Qe2",
+          "class_label": "Error",
+          "accuracy": 55.72821529050396,
+          "win_loss": 12.875262767428817,
+          "best_san": "d4",
+          "reason": "Mistake; d4 was much stronger"
+        },
+        {
+          "san": "Rxb2",
+          "class_label": "Solid",
+          "accuracy": 92.69614031865233,
+          "win_loss": 1.6864167752748784,
+          "best_san": "Nf4",
+          "reason": "Solid move (loss 1.7%)"
+        },
+        {
+          "san": "Reb1",
+          "class_label": "Solid",
+          "accuracy": 91.41125122450492,
+          "win_loss": 1.996339137622428,
+          "best_san": "g3",
+          "reason": "Solid move (loss 2.0%)"
+        },
+        {
+          "san": "Nf4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.7168995622684804,
+          "best_san": "Nf4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qe1",
+          "class_label": "Slip",
+          "accuracy": 80.97669461833769,
+          "win_loss": 4.68126542812734,
+          "best_san": "Qe3",
+          "reason": "Slight inaccuracy; better was Qe3"
+        },
+        {
+          "san": "Rb6",
+          "class_label": "Solid",
+          "accuracy": 94.41288521341752,
+          "win_loss": 1.278749256104618,
+          "best_san": "Nxd3",
+          "reason": "Solid move (loss 1.3%)"
+        },
+        {
+          "san": "Rxb6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rxb6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "cxb6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "cxb6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "g3",
+          "class_label": "Slip",
+          "accuracy": 79.87735144702046,
+          "win_loss": 4.983313738540673,
+          "best_san": "Bb1",
+          "reason": "Slight inaccuracy; better was Bb1"
+        },
+        {
+          "san": "Nxd3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nxd3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qe3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Qe3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ndb4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Ndb4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qb3",
+          "class_label": "Strong",
+          "accuracy": 95.55631821367066,
+          "win_loss": 1.0111836662366116,
+          "best_san": "Bb3",
+          "reason": "Solid move (loss 1.0%)"
+        },
+        {
+          "san": "h5",
+          "class_label": "Solid",
+          "accuracy": 93.29374355288464,
+          "win_loss": 1.5436841878033931,
+          "best_san": "Rd8",
+          "reason": "Solid move (loss 1.5%)"
+        },
+        {
+          "san": "Nb1",
+          "class_label": "Solid",
+          "accuracy": 93.13451403647684,
+          "win_loss": 1.5816282385471396,
+          "best_san": "Nf1",
+          "reason": "Solid move (loss 1.6%)"
+        },
+        {
+          "san": "Qf6",
+          "class_label": "Strong",
+          "accuracy": 97.72040756542204,
+          "win_loss": 0.5131595919061169,
+          "best_san": "Bg4",
+          "reason": "Solid move (loss 0.5%)"
+        },
+        {
+          "san": "Na3",
+          "class_label": "Solid",
+          "accuracy": 85.46216447085318,
+          "win_loss": 3.4884531606305416,
+          "best_san": "Nbd2",
+          "reason": "Solid move (loss 3.5%)"
+        },
+        {
+          "san": "Nd4",
+          "class_label": "Solid",
+          "accuracy": 86.09167095761947,
+          "win_loss": 3.3258990968157747,
+          "best_san": "Rd8",
+          "reason": "Solid move (loss 3.3%)"
+        },
+        {
+          "san": "Rc1",
+          "class_label": "Solid",
+          "accuracy": 86.09167095761947,
+          "win_loss": 3.3258990968157747,
+          "best_san": "Nxd4",
+          "reason": "Solid move (loss 3.3%)"
+        },
+        {
+          "san": "Ne2+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Nxb3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kf1",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Kg2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nxc1",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nxc1",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qb1",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Qe3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qxf3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Qxf3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qxc1",
+          "class_label": "Solid",
+          "accuracy": 89.54021602908607,
+          "win_loss": 2.4552563658567763,
+          "best_san": "Kg1",
+          "reason": "Solid move (loss 2.5%)"
+        },
+        {
+          "san": "Nxa2",
+          "class_label": "Error",
+          "accuracy": 89.5402160290861,
+          "win_loss": 2.455256365856769,
+          "best_san": "Qh1",
+          "reason": "Missed forced mate with Qh1"
+        },
+        {
+          "san": "Qa1",
+          "class_label": "Solid",
+          "accuracy": 89.54021602908607,
+          "win_loss": 2.4552563658567763,
+          "best_san": "Qe3",
+          "reason": "Solid move (loss 2.5%)"
+        },
+        {
+          "san": "Bh3+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bh3",
+          "reason": "Engine's top choice"
+        }
+      ]
+    },
+    {
+      "id": 1797793131,
+      "date": "Unknown",
+      "white": "White",
+      "black": "Black",
+      "result": "*",
+      "engine": "Rukh Pro (built-in)",
+      "opening": "King's Gambit Accepted: Bishop's Gambit",
+      "white_stats": {
+        "accuracy": 95.89848833372945,
+        "acpl": 71.5,
+        "est_rating": 2451,
+        "brilliant": 1,
+        "great": 0,
+        "best": 18,
+        "excellent": 0,
+        "good": 0,
+        "book": 1,
+        "inaccuracy": 2,
+        "mistake": 1,
+        "miss": 0,
+        "blunder": 0
+      },
+      "black_stats": {
+        "accuracy": 87.64648536798391,
+        "acpl": 189.15,
+        "est_rating": 1841,
+        "brilliant": 0,
+        "great": 0,
+        "best": 11,
+        "excellent": 1,
+        "good": 2,
+        "book": 2,
+        "inaccuracy": 3,
+        "mistake": 2,
+        "miss": 0,
+        "blunder": 1
+      },
+      "pgn": "[Event \"Rukh analysis\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 e5 2. f4 exf4 3. Bc4 a6 4. Nf3 b5 5. Bb3 c5 6. Bd5 Ra7 7. d4 Nf6 8. Bxf4 Nxd5 9. exd5 Bb7 10. Qe2+ Be7 11. d6 Bxf3 12. gxf3 O-O 13. dxe7 Qc7 14. Bxc7 Re8 15. Bg3 Nc6 16. Bd6 cxd4 17. Kd1 f6 18. b4 Kf7 19. Qf2 Nxe7 20. Bc5 Ng6 21. Qxd4 Ne5 22. Bxa7 Ra8 23. Qd5+ *\n",
+      "moves": [
+        {
+          "san": "e4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.918388310937921,
+          "best_san": "e4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "e5",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.8266259690070186,
+          "best_san": "e5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "f4",
+          "class_label": "Slip",
+          "accuracy": 69.98790979575708,
+          "win_loss": 7.895480433005488,
+          "best_san": "Nc3",
+          "reason": "Slight inaccuracy; better was Nc3"
+        },
+        {
+          "san": "exf4",
+          "class_label": "Theory",
+          "accuracy": 88.01186189763317,
+          "win_loss": 2.837048686985142,
+          "best_san": "d5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Bc4",
+          "class_label": "Slip",
+          "accuracy": 77.53284590502358,
+          "win_loss": 5.641058089768094,
+          "best_san": "Nf3",
+          "reason": "Slight inaccuracy; better was Nf3"
+        },
+        {
+          "san": "a6",
+          "class_label": "Slip",
+          "accuracy": 75.61847725084769,
+          "win_loss": 6.192459441926367,
+          "best_san": "Nf6",
+          "reason": "Slight inaccuracy; better was Nf6"
+        },
+        {
+          "san": "Nf3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.010480384638747,
+          "best_san": "Nf3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "b5",
+          "class_label": "Slip",
+          "accuracy": 81.95754883852878,
+          "win_loss": 4.415085120464823,
+          "best_san": "Nf6",
+          "reason": "Slight inaccuracy; better was Nf6"
+        },
+        {
+          "san": "Bb3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Bb3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "c5",
+          "class_label": "Slip",
+          "accuracy": 82.05288145019296,
+          "win_loss": 4.389377867039805,
+          "best_san": "Nc6",
+          "reason": "Slight inaccuracy; better was Nc6"
+        },
+        {
+          "san": "Bd5",
+          "class_label": "Error",
+          "accuracy": 68.85634241806548,
+          "win_loss": 8.253519007283316,
+          "best_san": "d3",
+          "reason": "Mistake; d3 was much stronger"
+        },
+        {
+          "san": "Ra7",
+          "class_label": "Error",
+          "accuracy": 70.58565848394022,
+          "win_loss": 7.708576250274469,
+          "best_san": "Nc6",
+          "reason": "Mistake; Nc6 was much stronger"
+        },
+        {
+          "san": "d4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.1819486043962044,
+          "best_san": "d4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nf6",
+          "class_label": "Strong",
+          "accuracy": 98.78146151378904,
+          "win_loss": 0.27286794763371347,
+          "best_san": "Nc6",
+          "reason": "Solid move (loss 0.3%)"
+        },
+        {
+          "san": "Bxf4",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "O-O",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nxd5",
+          "class_label": "Error",
+          "accuracy": 70.35952742201147,
+          "win_loss": 7.779104214676259,
+          "best_san": "Nc6",
+          "reason": "Mistake; Nc6 was much stronger"
+        },
+        {
+          "san": "exd5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "exd5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bb7",
+          "class_label": "Solid",
+          "accuracy": 86.35871625480408,
+          "win_loss": 3.2572874689083022,
+          "best_san": "d6",
+          "reason": "Solid move (loss 3.3%)"
+        },
+        {
+          "san": "Qe2+",
+          "class_label": "Sacrifice",
+          "accuracy": 100.0,
+          "win_loss": 0.4916914016243652,
+          "best_san": "Qe2",
+          "reason": "Queen sacrifice maintaining strong advantage"
+        },
+        {
+          "san": "Be7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 4.668739050455898,
+          "best_san": "Be7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "d6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "d6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxf3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.22555817341044815,
+          "best_san": "Bxf3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "gxf3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "gxf3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "O-O",
+          "class_label": "Fatal",
+          "accuracy": 37.174027403113186,
+          "win_loss": 21.56592958050839,
+          "best_san": "Nc6",
+          "reason": "Blunder dropping 22% win chance; best was Nc6"
+        },
+        {
+          "san": "dxe7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.16441613140531786,
+          "best_san": "dxe7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qc7",
+          "class_label": "Solid",
+          "accuracy": 87.9091121724655,
+          "win_loss": 2.862945324188537,
+          "best_san": "Qc8",
+          "reason": "Solid move (loss 2.9%)"
+        },
+        {
+          "san": "Bxc7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxc7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Re8",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Rxc7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bg3",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Bxb8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nc6",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "d5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bd6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bd6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "cxd4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "cxd4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd1",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kd1",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "f6",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Raa8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "b4",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Qe4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kf7",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Raa8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qf2",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "a4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nxe7",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Rxe7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bc5",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Qxd4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ng6",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Raa8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qxd4",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Bxa7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ne5",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Rc7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxa7",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Qd5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ra8",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "g5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qd5+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Qd5",
+          "reason": "Engine's top choice"
+        }
+      ]
+    },
+    {
+      "id": 1797792642,
+      "date": "Unknown",
+      "white": "White",
+      "black": "Black",
+      "result": "*",
+      "engine": "stockfish",
+      "opening": "King's Gambit",
+      "white_stats": {
+        "accuracy": 95.8890723582632,
+        "acpl": 17.95,
+        "est_rating": 2639,
+        "brilliant": 0,
+        "great": 1,
+        "best": 13,
+        "excellent": 1,
+        "good": 4,
+        "book": 1,
+        "inaccuracy": 1,
+        "mistake": 0,
+        "miss": 0,
+        "blunder": 0
+      },
+      "black_stats": {
+        "accuracy": 84.1531047114988,
+        "acpl": 133.6315789473684,
+        "est_rating": 1952,
+        "brilliant": 0,
+        "great": 0,
+        "best": 5,
+        "excellent": 2,
+        "good": 3,
+        "book": 1,
+        "inaccuracy": 5,
+        "mistake": 4,
+        "miss": 0,
+        "blunder": 0
+      },
+      "pgn": "[Event \"Rukh analysis\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 e5 2. f4 d6 3. d3 exf4 4. Bxf4 Nf6 5. Nc3 Nc6 6. d4 Bg4 7. Be2 Bxe2 8. Ngxe2 Be7 9. Qd3 O-O 10. O-O-O Re8 11. Ng3 d5 12. e5 Nd7 13. Nf5 g6 14. Nh6+ Kg7 15. Rhf1 Bb4 16. Nxd5 Nf8 17. Qb3 Be7 18. Nxf7 Kxf7 19. Bh6+ Kg8 20. Nxe7+ Kh8 21. Qg8# *\n",
+      "moves": [
+        {
+          "san": "e4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "e4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "e5",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.5491715567782691,
+          "best_san": "e5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "f4",
+          "class_label": "Slip",
+          "accuracy": 68.24754692677068,
+          "win_loss": 8.448482064190998,
+          "best_san": "Nf3",
+          "reason": "Slight inaccuracy; better was Nf3"
+        },
+        {
+          "san": "d6",
+          "class_label": "Slip",
+          "accuracy": 76.06257655386173,
+          "win_loss": 6.0633598432102715,
+          "best_san": "exf4",
+          "reason": "Slight inaccuracy; better was exf4"
+        },
+        {
+          "san": "d3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.6438961341300455,
+          "best_san": "d3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "exf4",
+          "class_label": "Solid",
+          "accuracy": 93.21373678619356,
+          "win_loss": 1.5627417922781603,
+          "best_san": "g6",
+          "reason": "Solid move (loss 1.6%)"
+        },
+        {
+          "san": "Bxf4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.09181642412324464,
+          "best_san": "Bxf4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nf6",
+          "class_label": "Top Move",
+          "accuracy": 99.178409160503,
+          "win_loss": 0.1836154378470383,
+          "best_san": "Be7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nc3",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Be2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nc6",
+          "class_label": "Strong",
+          "accuracy": 97.1564347242942,
+          "win_loss": 0.6419103963830537,
+          "best_san": "Be7",
+          "reason": "Solid move (loss 0.6%)"
+        },
+        {
+          "san": "d4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "d4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bg4",
+          "class_label": "Error",
+          "accuracy": 66.45975586287909,
+          "win_loss": 9.030767462274788,
+          "best_san": "Be7",
+          "reason": "Mistake; Be7 was much stronger"
+        },
+        {
+          "san": "Be2",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Be2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxe2",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxe2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ngxe2",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.17622656317053753,
+          "best_san": "Ngxe2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Be7",
+          "class_label": "Slip",
+          "accuracy": 76.34565012787398,
+          "win_loss": 5.981447483186052,
+          "best_san": "Nh5",
+          "reason": "Slight inaccuracy; better was Nh5"
+        },
+        {
+          "san": "Qd3",
+          "class_label": "Solid",
+          "accuracy": 88.2838799541736,
+          "win_loss": 2.768630967213163,
+          "best_san": "Ng3",
+          "reason": "Solid move (loss 2.8%)"
+        },
+        {
+          "san": "O-O",
+          "class_label": "Slip",
+          "accuracy": 85.39559088685664,
+          "win_loss": 3.505711559775414,
+          "best_san": "Qd7",
+          "reason": "Slight inaccuracy; better was Qd7"
+        },
+        {
+          "san": "O-O-O",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.0672480477871886,
+          "best_san": "O-O-O",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Re8",
+          "class_label": "Slip",
+          "accuracy": 83.47921713302759,
+          "win_loss": 4.008150933255514,
+          "best_san": "Rb8",
+          "reason": "Slight inaccuracy; better was Rb8"
+        },
+        {
+          "san": "Ng3",
+          "class_label": "Solid",
+          "accuracy": 86.00041960635252,
+          "win_loss": 3.34939126168139,
+          "best_san": "Rhf1",
+          "reason": "Solid move (loss 3.3%)"
+        },
+        {
+          "san": "d5",
+          "class_label": "Error",
+          "accuracy": 63.10998534073568,
+          "win_loss": 10.163203878129956,
+          "best_san": "a6",
+          "reason": "Mistake; a6 was much stronger"
+        },
+        {
+          "san": "e5",
+          "class_label": "Critical",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "e5",
+          "reason": "Only move to keep control (alternatives drop 20%)"
+        },
+        {
+          "san": "Nd7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nd7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nf5",
+          "class_label": "Solid",
+          "accuracy": 91.22410382925013,
+          "win_loss": 2.0418310902963412,
+          "best_san": "Nxd5",
+          "reason": "Solid move (loss 2.0%)"
+        },
+        {
+          "san": "g6",
+          "class_label": "Error",
+          "accuracy": 54.93717610807102,
+          "win_loss": 13.185835500698149,
+          "best_san": "Nf8",
+          "reason": "Mistake; Nf8 was much stronger"
+        },
+        {
+          "san": "Nh6+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Qg3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kg7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rhf1",
+          "class_label": "Top Move",
+          "accuracy": 99.17037445056548,
+          "win_loss": 0.18541858380967824,
+          "best_san": "h4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bb4",
+          "class_label": "Error",
+          "accuracy": 67.56688043519038,
+          "win_loss": 8.668439077195842,
+          "best_san": "Nf8",
+          "reason": "Mistake; Nf8 was much stronger"
+        },
+        {
+          "san": "Nxd5",
+          "class_label": "Solid",
+          "accuracy": 89.9924673881949,
+          "win_loss": 2.343487401572361,
+          "best_san": "Nxf7",
+          "reason": "Solid move (loss 2.3%)"
+        },
+        {
+          "san": "Nf8",
+          "class_label": "Strong",
+          "accuracy": 95.36052845683022,
+          "win_loss": 1.05677824890477,
+          "best_san": "f5",
+          "reason": "Solid move (loss 1.1%)"
+        },
+        {
+          "san": "Qb3",
+          "class_label": "Strong",
+          "accuracy": 95.23705436958426,
+          "win_loss": 1.085578914315633,
+          "best_san": "Qc4",
+          "reason": "Solid move (loss 1.1%)"
+        },
+        {
+          "san": "Be7",
+          "class_label": "Slip",
+          "accuracy": 83.59797737749759,
+          "win_loss": 3.97669257218314,
+          "best_san": "Ne6",
+          "reason": "Slight inaccuracy; better was Ne6"
+        },
+        {
+          "san": "Nxf7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.032365983606609916,
+          "best_san": "Nxf7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kxf7",
+          "class_label": "Solid",
+          "accuracy": 90.70581408486242,
+          "win_loss": 2.168289772675571,
+          "best_san": "Qd7",
+          "reason": "Solid move (loss 2.2%)"
+        },
+        {
+          "san": "Bh6+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bh6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg8",
+          "class_label": "Solid",
+          "accuracy": 89.54021602908607,
+          "win_loss": 2.4552563658567763,
+          "best_san": "Bf6",
+          "reason": "Solid move (loss 2.5%)"
+        },
+        {
+          "san": "Nxe7+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Nf6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kh8",
+          "class_label": "Only Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kh8",
+          "reason": "Only legal move available"
+        },
+        {
+          "san": "Qg8#",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Qg8",
+          "reason": "Engine's top choice"
+        }
+      ]
+    },
+    {
+      "id": 1797791829,
+      "date": "Unknown",
+      "white": "White",
+      "black": "Black",
+      "result": "*",
+      "engine": "stockfish",
+      "opening": "Sicilian Defense",
+      "white_stats": {
+        "accuracy": 84.7427455621824,
+        "acpl": 99.0,
+        "est_rating": 2087,
+        "brilliant": 0,
+        "great": 0,
+        "best": 6,
+        "excellent": 3,
+        "good": 5,
+        "book": 4,
+        "inaccuracy": 1,
+        "mistake": 4,
+        "miss": 0,
+        "blunder": 1
+      },
+      "black_stats": {
+        "accuracy": 97.0670024807352,
+        "acpl": 18.714285714285715,
+        "est_rating": 2664,
+        "brilliant": 1,
+        "great": 0,
+        "best": 15,
+        "excellent": 2,
+        "good": 1,
+        "book": 3,
+        "inaccuracy": 1,
+        "mistake": 1,
+        "miss": 0,
+        "blunder": 0
+      },
+      "pgn": "[Event \"Rukh analysis\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 c5 2. Nf3 d6 3. d4 cxd4 4. Nxd4 e5 5. Nb3 Nf6 6. Nc3 Be7 7. Bc4 O-O 8. O-O Be6 9. Bxe6 fxe6 10. Be3 Nc6 11. Qf3 Qe8 12. Rfe1 Rd8 13. Rad1 Qf7 14. a4 d5 15. exd5 exd5 16. Nb5 d4 17. Bg5 a6 18. Na3 e4 19. Qg3 Nh5 20. Qg4 Bxg5 21. Qxg5 Qxf2+ 22. Kh1 Rf5 23. Qd2 Ng3+ 24. hxg3 Rh5# *\n",
+      "moves": [
+        {
+          "san": "e4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.09189420283946248,
+          "best_san": "e4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "c5",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.3674884271203141,
+          "best_san": "c5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nf3",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nf3",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "d6",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.7328104085382137,
+          "best_san": "d6",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "d4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.2746256939502203,
+          "best_san": "d4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "cxd4",
+          "class_label": "Theory",
+          "accuracy": 96.3678438456402,
+          "win_loss": 0.8231586649207685,
+          "best_san": "Nf6",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nxd4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.18273221738900247,
+          "best_san": "Nxd4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "e5",
+          "class_label": "Solid",
+          "accuracy": 93.6531497494489,
+          "win_loss": 1.4582682020435058,
+          "best_san": "Nc6",
+          "reason": "Solid move (loss 1.5%)"
+        },
+        {
+          "san": "Nb3",
+          "class_label": "Solid",
+          "accuracy": 90.24260963954944,
+          "win_loss": 2.281900311016898,
+          "best_san": "Bb5",
+          "reason": "Solid move (loss 2.3%)"
+        },
+        {
+          "san": "Nf6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nf6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nc3",
+          "class_label": "Solid",
+          "accuracy": 92.8357398239442,
+          "win_loss": 1.652995098919618,
+          "best_san": "Bd3",
+          "reason": "Solid move (loss 1.7%)"
+        },
+        {
+          "san": "Be7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Be7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bc4",
+          "class_label": "Strong",
+          "accuracy": 97.5486704008868,
+          "win_loss": 0.5522895368334133,
+          "best_san": "Be2",
+          "reason": "Solid move (loss 0.6%)"
+        },
+        {
+          "san": "O-O",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.46024700028844734,
+          "best_san": "O-O",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "O-O",
+          "class_label": "Strong",
+          "accuracy": 95.94691012517652,
+          "win_loss": 0.9204940005768948,
+          "best_san": "Qd3",
+          "reason": "Solid move (loss 0.9%)"
+        },
+        {
+          "san": "Be6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Be6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxe6",
+          "class_label": "Solid",
+          "accuracy": 92.8259051951276,
+          "win_loss": 1.655348026817833,
+          "best_san": "Qe2",
+          "reason": "Solid move (loss 1.7%)"
+        },
+        {
+          "san": "fxe6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.1837448327037237,
+          "best_san": "fxe6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Be3",
+          "class_label": "Top Move",
+          "accuracy": 99.1778325637964,
+          "win_loss": 0.1837448327037237,
+          "best_san": "Qd3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nc6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.45946791555055455,
+          "best_san": "Nc6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qf3",
+          "class_label": "Strong",
+          "accuracy": 94.77457508228298,
+          "win_loss": 1.1937755769627785,
+          "best_san": "Qe2",
+          "reason": "Solid move (loss 1.2%)"
+        },
+        {
+          "san": "Qe8",
+          "class_label": "Strong",
+          "accuracy": 96.35478304366808,
+          "win_loss": 0.8261726091530548,
+          "best_san": "a6",
+          "reason": "Solid move (loss 0.8%)"
+        },
+        {
+          "san": "Rfe1",
+          "class_label": "Solid",
+          "accuracy": 86.21980016866237,
+          "win_loss": 3.2929534322162652,
+          "best_san": "Rad1",
+          "reason": "Solid move (loss 3.3%)"
+        },
+        {
+          "san": "Rd8",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rd8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rad1",
+          "class_label": "Slip",
+          "accuracy": 79.77420712533316,
+          "win_loss": 5.011857892161444,
+          "best_san": "Qh3",
+          "reason": "Slight inaccuracy; better was Qh3"
+        },
+        {
+          "san": "Qf7",
+          "class_label": "Error",
+          "accuracy": 71.6307871853436,
+          "win_loss": 7.385395758898767,
+          "best_san": "d5",
+          "reason": "Mistake; d5 was much stronger"
+        },
+        {
+          "san": "a4",
+          "class_label": "Error",
+          "accuracy": 68.5627109995245,
+          "win_loss": 8.347346092334917,
+          "best_san": "Bg5",
+          "reason": "Mistake; Bg5 was much stronger"
+        },
+        {
+          "san": "d5",
+          "class_label": "Slip",
+          "accuracy": 84.9332155559038,
+          "win_loss": 3.6259359503163897,
+          "best_san": "h6",
+          "reason": "Slight inaccuracy; better was h6"
+        },
+        {
+          "san": "exd5",
+          "class_label": "Solid",
+          "accuracy": 88.70150403172966,
+          "win_loss": 2.6639856168802396,
+          "best_san": "Bg5",
+          "reason": "Solid move (loss 2.7%)"
+        },
+        {
+          "san": "exd5",
+          "class_label": "Sacrifice",
+          "accuracy": 100.0,
+          "win_loss": 0.5282713160613355,
+          "best_san": "exd5",
+          "reason": "Pawn sacrifice maintaining strong advantage"
+        },
+        {
+          "san": "Nb5",
+          "class_label": "Error",
+          "accuracy": 39.19096520631659,
+          "win_loss": 20.44540589919619,
+          "best_san": "Bg5",
+          "reason": "Mistake; Bg5 was much stronger"
+        },
+        {
+          "san": "d4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 7.475713024293839,
+          "best_san": "d4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bg5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 3.552713678800501e-15,
+          "best_san": "Bg5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "a6",
+          "class_label": "Strong",
+          "accuracy": 94.86261604481176,
+          "win_loss": 1.173139145804896,
+          "best_san": "e4",
+          "reason": "Solid move (loss 1.2%)"
+        },
+        {
+          "san": "Na3",
+          "class_label": "Error",
+          "accuracy": 71.7418397140389,
+          "win_loss": 7.35132124589261,
+          "best_san": "Bxf6",
+          "reason": "Mistake; Bxf6 was much stronger"
+        },
+        {
+          "san": "e4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "e4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qg3",
+          "class_label": "Error",
+          "accuracy": 63.96625209445345,
+          "win_loss": 9.86837629617608,
+          "best_san": "Qf4",
+          "reason": "Mistake; Qf4 was much stronger"
+        },
+        {
+          "san": "Nh5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nh5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qg4",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Qh4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxg5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxg5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qxg5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Qxg5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qxf2+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.7367981247346052,
+          "best_san": "Qxf2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kh1",
+          "class_label": "Only Move",
+          "accuracy": 100.0,
+          "win_loss": 0.995795891708454,
+          "best_san": "Kh1",
+          "reason": "Only legal move available"
+        },
+        {
+          "san": "Rf5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.193306434080753,
+          "best_san": "Rf5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qd2",
+          "class_label": "Fatal",
+          "accuracy": 63.51182972494931,
+          "win_loss": 10.024370428970547,
+          "best_san": "Qg4",
+          "reason": "Allows forced mate; Qg4 was required"
+        },
+        {
+          "san": "Ng3+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Ng3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "hxg3",
+          "class_label": "Only Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "hxg3",
+          "reason": "Only legal move available"
+        },
+        {
+          "san": "Rh5#",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rh5",
+          "reason": "Engine's top choice"
+        }
+      ]
+    },
+    {
+      "id": 1797791181,
+      "date": "Unknown",
+      "white": "White",
+      "black": "Black",
+      "result": "*",
+      "engine": "stockfish",
+      "opening": "King's Gambit Accepted: MacLeod Defense",
+      "white_stats": {
+        "accuracy": 90.69535345064878,
+        "acpl": 132.12121212121212,
+        "est_rating": 2114,
+        "brilliant": 0,
+        "great": 0,
+        "best": 26,
+        "excellent": 0,
+        "good": 3,
+        "book": 2,
+        "inaccuracy": 1,
+        "mistake": 2,
+        "miss": 0,
+        "blunder": 1
+      },
+      "black_stats": {
+        "accuracy": 99.42022378722396,
+        "acpl": 39.6875,
+        "est_rating": 2647,
+        "brilliant": 0,
+        "great": 0,
+        "best": 31,
+        "excellent": 0,
+        "good": 0,
+        "book": 3,
+        "inaccuracy": 1,
+        "mistake": 0,
+        "miss": 0,
+        "blunder": 0
+      },
+      "pgn": "[Event \"Rukh analysis\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 Nc6 2. f4 e5 3. Nf3 exf4 4. d4 d5 5. Nc3 dxe4 6. Nxe4 Qe7 7. Bd3 f5 8. Bxf4 fxe4 9. Bxe4 Qxe4+ 10. Be3 Qxe3+ 11. Qe2 Qxe2+ 12. Kxe2 Bf5 13. Rae1 O-O-O 14. Ke3 Nf6 15. Kf4 Bxc2 16. Re2 Bd6+ 17. Kg5 h6+ 18. Kh4 g5+ 19. Kh3 Bf5+ 20. g4 Bxg4+ 21. Kg2 Bxf3+ 22. Kxf3 Nxd4+ 23. Ke3 Bf4+ 24. Kd3 Nxe2+ 25. Kxe2 Rhe8+ 26. Kf2 Ng4+ 27. Kf3 Nxh2+ 28. Rxh2 Bxh2 29. Kg4 Rd2 30. Kh5 Re6 31. Kg4 Rxb2 32. Kf5 Ra6 33. Kg4 Rf6 34. Kh5 Rb4 35. a3 Rh4# *\n",
+      "moves": [
+        {
+          "san": "e4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "e4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nc6",
+          "class_label": "Theory",
+          "accuracy": 94.40655680026386,
+          "win_loss": 1.2802388251037229,
+          "best_san": "e5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "f4",
+          "class_label": "Slip",
+          "accuracy": 79.63980385868696,
+          "win_loss": 5.04910595480365,
+          "best_san": "d4",
+          "reason": "Slight inaccuracy; better was d4"
+        },
+        {
+          "san": "e5",
+          "class_label": "Theory",
+          "accuracy": 90.54197798650046,
+          "win_loss": 2.2084097852858235,
+          "best_san": "d5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nf3",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0919334366076967,
+          "best_san": "Nf3",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "exf4",
+          "class_label": "Theory",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "d6",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "d4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "d4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "d5",
+          "class_label": "Slip",
+          "accuracy": 82.37308791115562,
+          "win_loss": 4.303241488009597,
+          "best_san": "g5",
+          "reason": "Slight inaccuracy; better was g5"
+        },
+        {
+          "san": "Nc3",
+          "class_label": "Error",
+          "accuracy": 41.99451442746486,
+          "win_loss": 18.973450544594954,
+          "best_san": "exd5",
+          "reason": "Mistake; exd5 was much stronger"
+        },
+        {
+          "san": "dxe4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "dxe4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nxe4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.8396100237979383,
+          "best_san": "Nxe4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qe7",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 3.2367171453256276,
+          "best_san": "Qe7",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bd3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 3.2367171453256276,
+          "best_san": "Bd3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "f5",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.4210854715202004e-14,
+          "best_san": "f5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxf4",
+          "class_label": "Fatal",
+          "accuracy": 35.66733753453462,
+          "win_loss": 22.44016600011792,
+          "best_san": "O-O",
+          "reason": "Blunder dropping 22% win chance; best was O-O"
+        },
+        {
+          "san": "fxe4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.36244165881896606,
+          "best_san": "fxe4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxe4",
+          "class_label": "Error",
+          "accuracy": 67.444606746887,
+          "win_loss": 8.708175920093204,
+          "best_san": "O-O",
+          "reason": "Mistake; O-O was much stronger"
+        },
+        {
+          "san": "Qxe4+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.2014218429992667,
+          "best_san": "Qxe4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Be3",
+          "class_label": "Solid",
+          "accuracy": 92.55781973729611,
+          "win_loss": 1.7195803007304988,
+          "best_san": "Qe2",
+          "reason": "Solid move (loss 1.7%)"
+        },
+        {
+          "san": "Qxe3+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Qxe3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qe2",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Qe2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Qxe2+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Qxe2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kxe2",
+          "class_label": "Only Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Kxe2",
+          "reason": "Only legal move available"
+        },
+        {
+          "san": "Bf5",
+          "class_label": "Top Move",
+          "accuracy": 99.22464052630362,
+          "win_loss": 0.17324296549807627,
+          "best_san": "Be6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rae1",
+          "class_label": "Top Move",
+          "accuracy": 99.30357469919583,
+          "win_loss": 0.15554410873628657,
+          "best_san": "Kd2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "O-O-O",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "O-O-O",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ke3",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Kf2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nf6",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Bg4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kf4",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "c3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxc2",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxc2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Re2",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Rc1",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bd6+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "g5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg5",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Ke3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "h6+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "h6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kh4",
+          "class_label": "Only Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Kh4",
+          "reason": "Only legal move available"
+        },
+        {
+          "san": "g5+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Bf5",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kh3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Kh3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bf5+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "g4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "g4",
+          "class_label": "Only Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "g4",
+          "reason": "Only legal move available"
+        },
+        {
+          "san": "Bxg4+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxg4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg2",
+          "class_label": "Only Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Kg2",
+          "reason": "Only legal move available"
+        },
+        {
+          "san": "Bxf3+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bxf3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kxf3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Kxf3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nxd4+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nxd4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ke3",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Kf2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bf4+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Bf4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kd3",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Kf2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nxe2+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nxe2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kxe2",
+          "class_label": "Solid",
+          "accuracy": 89.54021602908607,
+          "win_loss": 2.4552563658567763,
+          "best_san": "Kc2",
+          "reason": "Solid move (loss 2.5%)"
+        },
+        {
+          "san": "Rhe8+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rhe8",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kf2",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Kf1",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ng4+",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Rd2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kf3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Kf3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Nxh2+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Nxh2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rxh2",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "Rxh2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Bxh2",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Re3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg4",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "a3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rd2",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rd2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kh5",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "b4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Re6",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Rxb2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg4",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "b3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rxb2",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rxb2",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kf5",
+          "class_label": "Top Move",
+          "accuracy": 99.99989999999995,
+          "win_loss": 7.105427357601002e-15,
+          "best_san": "a4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Ra6",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "Rd6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kg4",
+          "class_label": "Solid",
+          "accuracy": 89.54021602908607,
+          "win_loss": 2.4552563658567763,
+          "best_san": "a3",
+          "reason": "Solid move (loss 2.5%)"
+        },
+        {
+          "san": "Rf6",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rf6",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Kh5",
+          "class_label": "Top Move",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "a4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rb4",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rb4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "a3",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "a3",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "Rh4#",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "Rh4",
+          "reason": "Engine's top choice"
+        }
+      ]
+    },
+    {
+      "id": 1797790921,
+      "date": "Unknown",
+      "white": "White",
+      "black": "Black",
+      "result": "*",
+      "engine": "stockfish",
+      "opening": "King's Gambit Accepted: Cunningham Defense",
+      "white_stats": {
+        "accuracy": 76.03091630342533,
+        "acpl": 68.5,
+        "est_rating": 1985,
+        "brilliant": 0,
+        "great": 0,
+        "best": 0,
+        "excellent": 0,
+        "good": 0,
+        "book": 2,
+        "inaccuracy": 3,
+        "mistake": 1,
+        "miss": 0,
+        "blunder": 0
+      },
+      "black_stats": {
+        "accuracy": 100.0,
+        "acpl": 18.333333333333332,
+        "est_rating": 2736,
+        "brilliant": 0,
+        "great": 1,
+        "best": 2,
+        "excellent": 0,
+        "good": 0,
+        "book": 3,
+        "inaccuracy": 0,
+        "mistake": 0,
+        "miss": 0,
+        "blunder": 0
+      },
+      "pgn": "[Event \"Rukh analysis\"]\n[White \"?\"]\n[Black \"?\"]\n[Result \"*\"]\n\n1. e4 e5 2. f4 exf4 3. Nf3 Be7 4. d4 Bh4+ 5. g3 fxg3 6. hxg3 Bxg3+ *\n",
+      "moves": [
+        {
+          "san": "e4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "e4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "e5",
+          "class_label": "Theory",
+          "accuracy": 99.9999,
+          "win_loss": 0.0,
+          "best_san": "c5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "f4",
+          "class_label": "Slip",
+          "accuracy": 77.00901959696631,
+          "win_loss": 5.790626561268709,
+          "best_san": "Nf3",
+          "reason": "Slight inaccuracy; better was Nf3"
+        },
+        {
+          "san": "exf4",
+          "class_label": "Theory",
+          "accuracy": 100.0,
+          "win_loss": 0.0,
+          "best_san": "exf4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Nf3",
+          "class_label": "Theory",
+          "accuracy": 96.37577097252743,
+          "win_loss": 0.8213295736014814,
+          "best_san": "Bc4",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "Be7",
+          "class_label": "Theory",
+          "accuracy": 89.10926971553198,
+          "win_loss": 2.5622685029690544,
+          "best_san": "g5",
+          "reason": "Standard opening book theory"
+        },
+        {
+          "san": "d4",
+          "class_label": "Slip",
+          "accuracy": 81.43118633872253,
+          "win_loss": 4.557543629217683,
+          "best_san": "Be2",
+          "reason": "Slight inaccuracy; better was Be2"
+        },
+        {
+          "san": "Bh4+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 0.9951949962027484,
+          "best_san": "Bh4",
+          "reason": "Engine's top choice"
+        },
+        {
+          "san": "g3",
+          "class_label": "Error",
+          "accuracy": 65.96372172577799,
+          "win_loss": 9.194977316765636,
+          "best_san": "Kd2",
+          "reason": "Mistake; Kd2 was much stronger"
+        },
+        {
+          "san": "fxg3",
+          "class_label": "Critical",
+          "accuracy": 100.0,
+          "win_loss": 2.201421156392442,
+          "best_san": "fxg3",
+          "reason": "Only move to keep control (alternatives drop 29%)"
+        },
+        {
+          "san": "hxg3",
+          "class_label": "Slip",
+          "accuracy": 81.04559454513965,
+          "win_loss": 4.6624665675467725,
+          "best_san": "Kd2",
+          "reason": "Slight inaccuracy; better was Kd2"
+        },
+        {
+          "san": "Bxg3+",
+          "class_label": "Top Move",
+          "accuracy": 100.0,
+          "win_loss": 1.465916744457573,
+          "best_san": "Bxg3",
+          "reason": "Engine's top choice"
+        }
+      ]
+    }
+  ]
+}

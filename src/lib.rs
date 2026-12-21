@@ -5,6 +5,7 @@ pub mod board_view;
 pub mod engine;
 pub mod game;
 pub mod hardware;
+pub mod history;
 pub mod import;
 pub mod net;
 pub mod openings;

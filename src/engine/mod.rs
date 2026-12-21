@@ -1,9 +1,11 @@
 //! Engine layer: common types, the built-in Rukh Lite engine, UCI engines
 //! (Stockfish or any other) and background job runners.
 
+pub mod board;
 pub mod eval;
 pub mod jobs;
 pub mod lite;
+pub mod nnue;
 pub mod pro;
 pub mod see;
 pub mod stockfish_dl;

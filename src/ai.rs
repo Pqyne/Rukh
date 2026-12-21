@@ -71,6 +71,7 @@ pub fn explain_move(
     cfg: &AiConfig,
     fen: &str,
     pieces_summary: &str,
+    mover_color: &str,
     played_san: Option<&str>,
     class_label: Option<&str>,
     eval_str: &str,
@@ -83,28 +84,33 @@ pub fn explain_move(
     }
 
     let prompt = format!(
-        "Position FEN: {fen}\n\
-         Board layout: {pieces_summary}\n\
+        "STRICT BOARD FACTS (DO NOT HALLUCINATE PIECES):\n\
+         Move played by: {mover_color}\n\
          Played move: {} (Classification: {})\n\
-         Engine Eval: {eval_str}\n\
-         Best move: {}\n\
+         Resulting Position FEN: {fen}\n\
+         Exact Pieces on Board NOW: {pieces_summary}\n\
+         Engine Eval (White POV): {eval_str}\n\
+         Engine Best Move (before this move): {}\n\
          Technical note: {}\n\
-         Speak as Rukh (the wise chess rook) in 2-3 short, punchy sentences explaining why this move is good or bad based on the exact pieces on the board.",
+         Speak as Rukh in STRICTLY 1-2 crisp lines (max 28 words total). State directly why {mover_color}'s move is good or bad and name the exact better move/threat using ONLY the listed pieces and squares. No intro, no reasoning, no extra text.",
         played_san.unwrap_or("None"),
         class_label.unwrap_or("N/A"),
         best_san.unwrap_or("N/A"),
         reason.unwrap_or("N/A")
     );
 
-    let body = serde_json::json!({
+    let mut body = serde_json::json!({
         "model": cfg.model,
         "messages": [
-            { "role": "system", "content": "You are Rukh, an ancient wise chess rook speaking directly to the player. Be concise (2-3 sentences max), sharp, and accurate to the exact board pieces given." },
+            { "role": "system", "content": "You are Rukh, a sharp chess coach. Output STRICTLY 1-2 short lines (under 28 words total). Be concrete and direct: state the exact tactical/positional point and exact piece/square. Never confuse White and Black. Never show thinking or preamble." },
             { "role": "user", "content": prompt }
         ],
-        "temperature": 0.35,
-        "max_tokens": 180
+        "temperature": 0.2,
+        "max_tokens": 160
     });
+    if cfg.model.contains("gpt-oss") {
+        body["reasoning_effort"] = serde_json::json!("low");
+    }
 
     let resp = net::agent()
         .post(GROQ_URL)
@@ -122,6 +128,8 @@ pub fn explain_move(
         .and_then(|c| c.get("message"))
         .and_then(|m| m.get("content"))
         .and_then(|s| s.as_str())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
         .ok_or("Empty response from Groq")?;
-    Ok(text.trim().to_string())
+    Ok(text.to_string())
 }
