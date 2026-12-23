@@ -214,7 +214,13 @@ impl GameReview {
                 || win_after >= 55.0
                 || (pos_after.is_check() && win_after >= 48.0);
             let player_elo = if mover == Color::White { white_elo } else { black_elo };
-            let is_book = book.is_book_position(game.hashes[i + 1]) || i < last_book;
+            let is_book = game
+                .hashes
+                .get(i + 1)
+                .copied()
+                .map(|h| book.is_book_position(h))
+                .unwrap_or(false)
+                || i < last_book;
 
             let best_move = best_line.pv.first().cloned();
             let best_san = best_move
@@ -390,8 +396,8 @@ pub fn classify_move(ctx: &MoveContext, best_san: &str) -> (MoveClass, String) {
         return (MoveClass::Forced, "Only legal move available".to_string());
     }
 
-    // 2. Book (Theory)
-    if ctx.is_book && ctx.loss <= 3.0 && !ctx.allows_mate {
+    // 2. Book (Theory) - any move present in the opening database is Book regardless of engine loss.
+    if ctx.is_book && !ctx.allows_mate {
         return (MoveClass::Book, "Standard opening book theory".to_string());
     }
 
@@ -518,6 +524,11 @@ mod tests {
         c.is_book = true;
         c.loss = 2.0;
         assert_eq!(classify_move(&c, "e4").0, MoveClass::Book);
+
+        let mut c = base_ctx();
+        c.is_book = true;
+        c.loss = 10.0;
+        assert_eq!(classify_move(&c, "f4").0, MoveClass::Book);
 
         let mut c = base_ctx();
         c.is_best_move = true;

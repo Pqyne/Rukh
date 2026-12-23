@@ -747,7 +747,25 @@ impl RukhApp {
         self.trigger_live();
     }
 
+    fn preferred_review_engine(&self) -> EngineChoice {
+        self.available_engines
+            .iter()
+            .find(|c| {
+                matches!(c, EngineChoice::Uci(p) if p
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().to_lowercase().contains("stockfish"))
+                    .unwrap_or(false))
+            })
+            .cloned()
+            .unwrap_or_else(|| self.engine_choice.clone())
+    }
+
     fn start_review(&mut self) {
+        let eng = self.preferred_review_engine();
+        self.start_review_with(eng);
+    }
+
+    fn start_review_with(&mut self, eng: EngineChoice) {
         if self.game.is_empty() {
             self.status_msg = Some("Load or play a game first".into());
             return;
@@ -758,8 +776,9 @@ impl RukhApp {
         self.replay_playing = false;
         self.replay_next_at = None;
         self.replay_step_start = None;
+        let eng_lbl = eng.label();
         if let Some(prev_eng) = self.review_engine_label.clone() {
-            if prev_eng != self.engine_choice.label() && self.review.positions.iter().any(|p| p.is_some()) {
+            if prev_eng != eng_lbl && self.review.positions.iter().any(|p| p.is_some()) {
                 self.prev_review = Some((prev_eng, self.review.clone()));
             }
         }
@@ -775,7 +794,7 @@ impl RukhApp {
                 history: self.game.history_before(i),
             });
         }
-        let depth = match self.engine_choice {
+        let depth = match eng {
             EngineChoice::Lite => self.review_depth.min(10),
             EngineChoice::Pro => self.review_depth.min(14),
             EngineChoice::Uci(_) => self.review_depth,
@@ -783,14 +802,13 @@ impl RukhApp {
         let limits = Limits::depth(depth).with_movetime(if self.hw.is_low_end() { 800 } else { 2000 });
         let hash_mb = if self.hw.is_low_end() { 16 } else { 64 };
         self.review_runner = Some(ReviewRunner::start(
-            self.engine_choice.clone(),
+            eng,
             self.review_workers,
             hash_mb,
             tasks,
             limits,
             2, // MultiPV 2 so we can measure sharpness / only-moves!
         ));
-        let eng_lbl = self.engine_choice.label();
         self.review_status = Some(format!("Reviewing with {eng_lbl} on {} workers...", self.review_workers));
         self.review_engine_label = Some(eng_lbl.clone());
         if !self.reviewed_engines.contains(&eng_lbl) {
@@ -1096,9 +1114,17 @@ impl RukhApp {
             if let Ok(res) = rx.try_recv() {
                 match res {
                     Ok(path) => {
-                        let choice = EngineChoice::Uci(path);
+                        let choice = EngineChoice::Uci(path.clone());
                         if !self.available_engines.contains(&choice) {
-                            self.available_engines.push(choice.clone());
+                            let is_sf = path
+                                .file_stem()
+                                .map(|s| s.to_string_lossy().to_lowercase().contains("stockfish"))
+                                .unwrap_or(false);
+                            if is_sf {
+                                self.available_engines.insert(0, choice.clone());
+                            } else {
+                                self.available_engines.push(choice.clone());
+                            }
                         }
                         self.switch_engine(choice);
                         self.sf_dl_status = Some("Stockfish installed and activated.".into());
@@ -2910,10 +2936,10 @@ impl RukhApp {
         }
         if let Some(c) = start_with {
             if c != self.engine_choice {
-                self.switch_engine(c);
+                self.switch_engine(c.clone());
             }
             self.show_review_picker = false;
-            self.start_review();
+            self.start_review_with(c);
         }
     }
 
