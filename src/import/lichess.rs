@@ -4,10 +4,16 @@ use super::{parse_pgn_games, ImportedSummary};
 use crate::game::GameSource;
 use crate::net;
 
+fn is_valid_username(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 64
+        && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
 pub fn fetch_user_games(username: &str, max: usize) -> Result<Vec<ImportedSummary>, String> {
     let user = username.trim();
-    if user.is_empty() {
-        return Err("Enter a Lichess username".into());
+    if !is_valid_username(user) {
+        return Err("Enter a valid Lichess username (letters, digits, _ or -).".into());
     }
     let url = format!(
         "https://lichess.org/api/games/user/{user}?max={}&clocks=true&opening=true&pgnInJson=false",
@@ -19,6 +25,9 @@ pub fn fetch_user_games(username: &str, max: usize) -> Result<Vec<ImportedSummar
 
 pub fn fetch_by_id(id: &str) -> Result<ImportedSummary, String> {
     let clean = id.trim();
+    if clean.len() != 8 || !clean.chars().all(|c| c.is_ascii_alphanumeric()) {
+        return Err("Invalid Lichess game ID (expected 8 alphanumeric characters).".into());
+    }
     let url = format!("https://lichess.org/game/export/{clean}?clocks=true&opening=true");
     let pgn = net::get_string(&url, Some("application/x-chess-pgn"))?;
     let games = parse_pgn_games(&pgn, GameSource::Lichess)?;

@@ -48,6 +48,12 @@ impl BoardState {
     }
 }
 
+#[derive(Clone, Debug)]
+pub enum BoardAction {
+    Move(Move),
+    Premove(Square, Square),
+}
+
 pub struct BoardInput<'a> {
     pub pos: &'a Chess,
     pub flipped: bool,
@@ -59,6 +65,10 @@ pub struct BoardInput<'a> {
     pub show_heatmap: bool,
     pub show_hanging: bool,
     pub interactive: bool,
+    pub human_color: Option<Color>,
+    pub allow_premove: bool,
+    pub allow_drag: bool,
+    pub premoves: &'a [(Square, Square)],
 }
 
 /// Draw the vertical evaluation bar.
@@ -111,7 +121,7 @@ pub fn draw_board(
     badges: &mut BadgeAtlas,
     state: &mut BoardState,
     inp: &BoardInput,
-) -> Option<Move> {
+) -> Option<BoardAction> {
     let sq_size = (size / 8.0).floor();
     let board_px = sq_size * 8.0;
     let ppp = ui.ctx().pixels_per_point();
@@ -207,6 +217,13 @@ pub fn draw_board(
         }
     }
 
+    // 1b. Queued premove highlights (translucent red).
+    for &(pf, pt) in inp.premoves {
+        let premove_col = Color32::from_rgba_unmultiplied(215, 65, 60, 115);
+        painter.rect_filled(sq_rect(pf), 0.0, premove_col);
+        painter.rect_filled(sq_rect(pt), 0.0, premove_col);
+    }
+
     // 2. Coordinates along bottom rank and left file.
     let coord_font = FontId::proportional((sq_size * 0.19).clamp(9.0, 14.0));
     for i in 0..8u32 {
@@ -244,23 +261,26 @@ pub fn draw_board(
         draw_piece(&painter, r, piece, atlas);
     }
 
-    // 4. Legal move hints for selected square.
-    if let Some(sel) = state.selected {
-        for m in legal.iter().filter(|m| m.from() == Some(sel)) {
-            let (_, to) = move_squares(m);
-            let r = sq_rect(to);
-            if m.capture().is_some() {
-                painter.circle_stroke(
-                    r.center(),
-                    sq_size * 0.44,
-                    Stroke::new(sq_size * 0.08, Color32::from_rgba_unmultiplied(20, 20, 20, 75)),
-                );
-            } else {
-                painter.circle_filled(
-                    r.center(),
-                    sq_size * 0.16,
-                    Color32::from_rgba_unmultiplied(20, 20, 20, 75),
-                );
+    // 4. Legal move hints for selected square (only on the active player's turn).
+    let is_premove_turn = inp.human_color.map(|hc| hc != inp.pos.turn()).unwrap_or(false);
+    if !is_premove_turn {
+        if let Some(sel) = state.selected {
+            for m in legal.iter().filter(|m| m.from() == Some(sel)) {
+                let (_, to) = move_squares(m);
+                let r = sq_rect(to);
+                if m.capture().is_some() {
+                    painter.circle_stroke(
+                        r.center(),
+                        sq_size * 0.44,
+                        Stroke::new(sq_size * 0.08, Color32::from_rgba_unmultiplied(20, 20, 20, 75)),
+                    );
+                } else {
+                    painter.circle_filled(
+                        r.center(),
+                        sq_size * 0.16,
+                        Color32::from_rgba_unmultiplied(20, 20, 20, 75),
+                    );
+                }
             }
         }
     }
@@ -336,14 +356,23 @@ pub fn draw_board(
         if played_move.is_some() {
             state.pending_promotion = None;
             state.selected = None;
-            return played_move;
+            return played_move.map(BoardAction::Move);
         }
         return None;
     }
 
-    // 10. Pointer interaction: right-click arrows, left-click / drag to move.
+    // 10. Pointer interaction: right-click cancel / arrows, left-click / drag to move.
+    if ui.ctx().input(|i| i.pointer.secondary_down()) && state.dragging.is_some() {
+        state.reset_selection();
+    }
     if resp.secondary_clicked() {
-        if let Some(sq) = resp.interact_pointer_pos().and_then(pos_to_sq) {
+        if state.selected.is_some()
+            || state.dragging.is_some()
+            || state.pending_promotion.is_some()
+            || !inp.premoves.is_empty()
+        {
+            state.reset_selection();
+        } else if let Some(sq) = resp.interact_pointer_pos().and_then(pos_to_sq) {
             if let Some(idx) = state.user_marks.iter().position(|s| *s == sq) {
                 state.user_marks.remove(idx);
             } else {
@@ -377,6 +406,59 @@ pub fn draw_board(
         return None;
     }
 
+    if !inp.allow_drag && state.dragging.is_some() {
+        state.dragging = None;
+    }
+
+    if is_premove_turn {
+        if !inp.allow_premove {
+            return None;
+        }
+        let hc = inp.human_color.unwrap_or(inp.pos.turn());
+        if inp.allow_drag && resp.drag_started_by(egui::PointerButton::Primary) {
+            if let Some(sq) = resp.interact_pointer_pos().and_then(pos_to_sq) {
+                if let Some(p) = board.piece_at(sq) {
+                    if p.color == hc {
+                        state.selected = Some(sq);
+                        state.dragging = Some((sq, p));
+                    }
+                }
+            }
+        }
+        if resp.drag_stopped_by(egui::PointerButton::Primary) {
+            if let Some((from, _)) = state.dragging.take() {
+                if let Some(to) = ui.ctx().pointer_latest_pos().and_then(pos_to_sq) {
+                    if from != to {
+                        state.selected = None;
+                        state.clear_annotations();
+                        return Some(BoardAction::Premove(from, to));
+                    }
+                }
+            }
+        }
+        if state.dragging.is_some() && !ui.ctx().input(|i| i.pointer.primary_down()) {
+            state.dragging = None;
+        }
+        if resp.clicked_by(egui::PointerButton::Primary) {
+            if let Some(sq) = resp.interact_pointer_pos().and_then(pos_to_sq) {
+                state.clear_annotations();
+                if let Some(sel) = state.selected {
+                    if sel == sq {
+                        state.selected = None;
+                    } else if board.piece_at(sq).map(|p| p.color == hc).unwrap_or(false) {
+                        state.selected = Some(sq);
+                    } else {
+                        state.selected = None;
+                        return Some(BoardAction::Premove(sel, sq));
+                    }
+                } else if board.piece_at(sq).map(|p| p.color == hc).unwrap_or(false) {
+                    state.selected = Some(sq);
+                }
+            }
+        }
+        return None;
+    }
+
     let try_play = |from: Square, to: Square, state: &mut BoardState| -> Option<Move> {
         let matches: Vec<Move> = legal
             .iter()
@@ -397,7 +479,7 @@ pub fn draw_board(
         Some(matches[0].clone())
     };
 
-    if resp.drag_started_by(egui::PointerButton::Primary) {
+    if inp.allow_drag && resp.drag_started_by(egui::PointerButton::Primary) {
         if let Some(sq) = resp.interact_pointer_pos().and_then(pos_to_sq) {
             if let Some(p) = board.piece_at(sq) {
                 if p.color == inp.pos.turn() {
@@ -414,11 +496,14 @@ pub fn draw_board(
                 if from != to {
                     if let Some(m) = try_play(from, to, state) {
                         state.selected = None;
-                        return Some(m);
+                        return Some(BoardAction::Move(m));
                     }
                 }
             }
         }
+    }
+    if state.dragging.is_some() && !ui.ctx().input(|i| i.pointer.primary_down()) {
+        state.dragging = None;
     }
 
     if resp.clicked_by(egui::PointerButton::Primary) {
@@ -429,7 +514,7 @@ pub fn draw_board(
                     state.selected = None;
                 } else if let Some(m) = try_play(sel, sq, state) {
                     state.selected = None;
-                    return Some(m);
+                    return Some(BoardAction::Move(m));
                 } else if board.piece_at(sq).map(|p| p.color == inp.pos.turn()).unwrap_or(false) {
                     state.selected = Some(sq);
                 } else {

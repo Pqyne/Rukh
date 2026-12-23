@@ -4,10 +4,16 @@ use super::{parse_pgn_games, ImportedSummary};
 use crate::game::GameSource;
 use crate::net;
 
+fn is_valid_username(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 64
+        && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
+}
+
 pub fn fetch_user_games(username: &str, max: usize) -> Result<Vec<ImportedSummary>, String> {
     let user = username.trim().to_lowercase();
-    if user.is_empty() {
-        return Err("Enter a Chess.com username".into());
+    if !is_valid_username(&user) {
+        return Err("Enter a valid Chess.com username (letters, digits, _ or -).".into());
     }
     let archives_url = format!("https://api.chess.com/pub/player/{user}/games/archives");
     let raw = net::get_string(&archives_url, Some("application/json"))?;
@@ -48,26 +54,93 @@ pub fn fetch_user_games(username: &str, max: usize) -> Result<Vec<ImportedSummar
 }
 
 pub fn fetch_by_url(url: &str) -> Result<ImportedSummary, String> {
-    // Chess.com does not have a single-game PGN endpoint without scraping,
-    // so guide the user or extract if it's a PGN link; try their callback API if possible.
-    // Pattern: https://www.chess.com/game/live/123456789
-    let id = url
-        .split(['/', '?'])
+    // Pattern: https://www.chess.com/game/live/123456789 or /game/daily/123456789
+    let kind = if url.to_lowercase().contains("/daily/") {
+        "daily"
+    } else {
+        "live"
+    };
+    let game_id = url
+        .split(['/', '?', '#', '&'])
         .filter(|s| !s.is_empty() && s.chars().all(|c| c.is_ascii_digit()))
-        .last();
-    if let Some(game_id) = id {
-        let api = format!("https://www.chess.com/callback/live/game/{game_id}");
-        if let Ok(raw) = net::get_string(&api, Some("application/json")) {
-            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
-                if let Some(pgn) = v
-                    .get("game")
-                    .and_then(|g| g.get("pgnHeaders"))
-                    .and_then(|_| None::<&str>)
-                {
-                    let _ = pgn;
+        .last()
+        .ok_or("Could not extract Chess.com game ID from URL.")?;
+
+    let api = format!("https://www.chess.com/callback/{kind}/game/{game_id}");
+    if let Ok(raw) = net::get_string(&api, Some("application/json")) {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+            let headers = v.get("game").and_then(|g| g.get("pgnHeaders"));
+            let user_opt = headers
+                .and_then(|h| h.get("White").or_else(|| h.get("Black")))
+                .and_then(|s| s.as_str())
+                .map(|s| s.trim().to_lowercase())
+                .filter(|s| is_valid_username(s));
+            let date_opt = headers
+                .and_then(|h| h.get("Date"))
+                .and_then(|s| s.as_str());
+
+            if let Some(user_lower) = user_opt {
+                let mut candidate_urls = Vec::new();
+                if let Some(date) = date_opt {
+                    let parts: Vec<&str> = date.split('.').collect();
+                    if parts.len() >= 2
+                        && parts[0].len() == 4
+                        && parts[0].chars().all(|c| c.is_ascii_digit())
+                        && parts[1].len() == 2
+                        && parts[1].chars().all(|c| c.is_ascii_digit())
+                    {
+                        candidate_urls.push(format!(
+                            "https://api.chess.com/pub/player/{user_lower}/games/{}/{}",
+                            parts[0], parts[1]
+                        ));
+                    }
+                }
+                // Fallback: latest monthly archive if date header was absent or mismatched.
+                let archives_url = format!("https://api.chess.com/pub/player/{user_lower}/games/archives");
+                if let Ok(arch_raw) = net::get_string(&archives_url, Some("application/json")) {
+                    if let Ok(av) = serde_json::from_str::<serde_json::Value>(&arch_raw) {
+                        if let Some(last_url) = av
+                            .get("archives")
+                            .and_then(|a| a.as_array())
+                            .and_then(|a| a.last())
+                            .and_then(|u| u.as_str())
+                        {
+                            let s = last_url.to_string();
+                            if !candidate_urls.contains(&s) {
+                                candidate_urls.push(s);
+                            }
+                        }
+                    }
+                }
+
+                let needle = format!("/{game_id}");
+                for month_url in candidate_urls {
+                    if let Ok(body) = net::get_string(&month_url, Some("application/json")) {
+                        if let Ok(mv) = serde_json::from_str::<serde_json::Value>(&body) {
+                            if let Some(games) = mv.get("games").and_then(|g| g.as_array()) {
+                                for g in games.iter().rev() {
+                                    let matches = g
+                                        .get("url")
+                                        .and_then(|u| u.as_str())
+                                        .map(|u| u.ends_with(&needle) || u.contains(&format!("{needle}?")))
+                                        .unwrap_or(false);
+                                    if matches {
+                                        if let Some(pgn) = g.get("pgn").and_then(|p| p.as_str()) {
+                                            if let Ok(mut parsed) = parse_pgn_games(pgn, GameSource::ChessCom) {
+                                                if let Some(item) = parsed.pop() {
+                                                    return Ok(item);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
-    Err("For Chess.com single game URLs, paste the game's PGN or fetch by Chess.com username.".into())
+
+    Err("Could not fetch this Chess.com game by URL. Paste its PGN or fetch by Chess.com username.".into())
 }

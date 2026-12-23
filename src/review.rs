@@ -208,97 +208,48 @@ impl GameReview {
             let missed_mate = matches!(best_line.score, Score::Mate(n) if n > 0)
                 && !matches!(after_line.score, Score::Mate(n) if n < 0);
 
-            // Opponent has the advantage after our move (score from mover's POV < -120 cp or win% < 40%).
             let score_after_mover = after_line.score.negate().to_cp();
             let opp_favored_after = allows_mate || score_after_mover <= -120 || win_after < 40.0;
-            // Sacrifice must lead to a concrete payoff (mate threat, check, or clear advantage >= 55%).
             let sac_has_payoff = matches!(after_line.score, Score::Mate(n) if n < 0)
                 || win_after >= 55.0
                 || (pos_after.is_check() && win_after >= 48.0);
-
             let player_elo = if mover == Color::White { white_elo } else { black_elo };
-            let sac_allowed_for_elo = player_elo < 2000 || sharpness >= 14.0;
-
-            // Fatal (Blunder) only when:
-            // 1. Not in the very first 2 moves (ply < 4), AND
-            // 2. Allows forced mate, OR hangs/loses a piece without compensation (and opponent is favored).
-            let lost_piece_unjustified = sacrifice.is_some() && opp_favored_after && loss > 14.0;
-            let is_fatal = i >= 4 && (allows_mate || lost_piece_unjustified);
-
             let is_book = book.is_book_position(game.hashes[i + 1]) || i < last_book;
-            let class = if legal_count == 1 {
-                MoveClass::Forced
-            } else if is_book && loss <= 4.0 {
-                MoveClass::Book
-            } else if (is_best_move || loss <= 1.0)
-                && is_piece_sac
-                && sac_has_payoff
-                && sac_allowed_for_elo
-                && win_before >= 35.0
-                && win_before <= 88.0
-                && (sharpness >= 8.0 || pos_after.is_check())
-            {
-                MoveClass::Brilliant
-            } else if (is_best_move || loss <= 0.3)
-                && sharpness >= 14.0
-                && win_before >= 30.0
-                && win_before <= 90.0
-                && !is_simple_recapture
-            {
-                MoveClass::Great
-            } else if is_best_move || loss <= 0.2 {
-                MoveClass::Best
-            } else if loss <= 1.2 {
-                MoveClass::Excellent
-            } else if loss <= 3.5 && !missed_mate {
-                MoveClass::Good
-            } else if is_fatal {
-                MoveClass::Blunder
-            } else if i < 4 || (loss <= 7.0 && !missed_mate) {
-                MoveClass::Inaccuracy
-            } else if prev_loss >= 12.0 && win_before >= 65.0 && win_after >= 45.0 {
-                MoveClass::Miss
-            } else {
-                MoveClass::Mistake
-            };
 
-            let cpl = (best_line.score.to_cp() - (-after_line.score.to_cp())).clamp(0, 1000) as f64;
-            let acc = if is_best_move {
-                100.0
-            } else {
-                (103.1668 * (-0.04354 * loss).exp() - 3.1669).clamp(0.0, 100.0)
-            };
             let best_move = best_line.pv.first().cloned();
             let best_san = best_move
                 .as_ref()
                 .map(|m| shakmaty::san::San::from_move(pos_before, m).to_string())
                 .unwrap_or_default();
 
-            let reason = match class {
-                MoveClass::Forced => "Only legal move available".to_string(),
-                MoveClass::Book => "Standard opening book theory".to_string(),
-                MoveClass::Brilliant => {
-                    let rname = sacrifice.as_ref().map(|s| role_label(s.role)).unwrap_or("Piece");
-                    format!("{rname} sacrifice maintaining strong advantage")
-                }
-                MoveClass::Great => format!("Only move to keep control (alternatives drop {sharpness:.0}%)"),
-                MoveClass::Best => "Engine's top choice".to_string(),
-                MoveClass::Excellent | MoveClass::Good => format!("Solid move (loss {loss:.1}%)"),
-                MoveClass::Inaccuracy => format!("Slight inaccuracy; better was {best_san}"),
-                MoveClass::Mistake | MoveClass::Miss => {
-                    if missed_mate {
-                        format!("Missed forced mate with {best_san}")
-                    } else {
-                        format!("Mistake; {best_san} was much stronger")
-                    }
-                }
-                MoveClass::Blunder => {
-                    if allows_mate {
-                        format!("Allows forced mate; {best_san} was required")
-                    } else {
-                        format!("Blunder dropping {loss:.0}% win chance; best was {best_san}")
-                    }
-                }
+            let ctx = MoveContext {
+                ply: i,
+                legal_count,
+                win_before,
+                win_after,
+                loss,
+                sharpness,
+                is_best_move,
+                is_book,
+                is_simple_recapture,
+                is_check_after: pos_after.is_check(),
+                has_sacrifice: sacrifice.is_some(),
+                sacrifice_role: sacrifice.as_ref().map(|s| s.role),
+                is_piece_sac,
+                sac_has_payoff,
+                allows_mate,
+                missed_mate,
+                opp_favored_after,
+                prev_loss,
+                player_elo,
+            };
+            let (class, reason) = classify_move(&ctx, &best_san);
+
+            let cpl = (best_line.score.to_cp() - (-after_line.score.to_cp())).clamp(0, 1000) as f64;
+            let acc = if is_best_move {
+                100.0
+            } else {
+                (103.1668 * (-0.04354 * loss).exp() - 3.1669).clamp(0.0, 100.0)
             };
 
             let clk_after = game.clocks.get(i).copied().flatten();
@@ -406,5 +357,218 @@ fn role_label(r: Role) -> &'static str {
         Role::Rook => "Rook",
         Role::Queen => "Queen",
         Role::King => "King",
+    }
+}
+
+/// Strict factual context for classifying a single played move.
+pub struct MoveContext {
+    pub ply: usize,
+    pub legal_count: usize,
+    pub win_before: f64,
+    pub win_after: f64,
+    pub loss: f64,
+    pub sharpness: f64,
+    pub is_best_move: bool,
+    pub is_book: bool,
+    pub is_simple_recapture: bool,
+    pub is_check_after: bool,
+    pub has_sacrifice: bool,
+    pub sacrifice_role: Option<Role>,
+    pub is_piece_sac: bool,
+    pub sac_has_payoff: bool,
+    pub allows_mate: bool,
+    pub missed_mate: bool,
+    pub opp_favored_after: bool,
+    pub prev_loss: f64,
+    pub player_elo: u32,
+}
+
+/// Evaluates every MoveClass in strict priority order where all conditions of a class must hold.
+pub fn classify_move(ctx: &MoveContext, best_san: &str) -> (MoveClass, String) {
+    // 1. Forced (Only Move)
+    if ctx.legal_count == 1 {
+        return (MoveClass::Forced, "Only legal move available".to_string());
+    }
+
+    // 2. Book (Theory)
+    if ctx.is_book && ctx.loss <= 3.0 && !ctx.allows_mate {
+        return (MoveClass::Book, "Standard opening book theory".to_string());
+    }
+
+    // 3. Brilliant (Sacrifice)
+    let sac_allowed_for_elo = ctx.player_elo < 2000 || ctx.sharpness >= 14.0;
+    if (ctx.is_best_move || ctx.loss <= 0.8)
+        && ctx.is_piece_sac
+        && ctx.sac_has_payoff
+        && sac_allowed_for_elo
+        && !ctx.allows_mate
+        && !ctx.missed_mate
+        && ctx.win_before >= 35.0
+        && ctx.win_before <= 88.0
+        && (ctx.sharpness >= 8.0 || ctx.is_check_after)
+    {
+        let rname = ctx.sacrifice_role.map(role_label).unwrap_or("Piece");
+        return (
+            MoveClass::Brilliant,
+            format!("{rname} sacrifice maintaining strong advantage"),
+        );
+    }
+
+    // 4. Great (Critical)
+    if (ctx.is_best_move || ctx.loss <= 0.3)
+        && ctx.sharpness >= 14.0
+        && ctx.win_before >= 30.0
+        && ctx.win_before <= 90.0
+        && !ctx.is_simple_recapture
+        && !ctx.allows_mate
+        && !ctx.missed_mate
+    {
+        return (
+            MoveClass::Great,
+            format!("Only move to keep control (alternatives drop {:.0}%)", ctx.sharpness),
+        );
+    }
+
+    // 5. Best (Top Move)
+    if (ctx.is_best_move || ctx.loss <= 0.25) && !ctx.allows_mate {
+        return (MoveClass::Best, "Engine's top choice".to_string());
+    }
+
+    // 6. Excellent (Strong)
+    if ctx.loss <= 1.2 && !ctx.allows_mate && !ctx.missed_mate {
+        return (MoveClass::Excellent, format!("Strong move (loss {:.1}%)", ctx.loss));
+    }
+
+    // 7. Good (Solid)
+    if ctx.loss <= 3.5 && !ctx.allows_mate && !ctx.missed_mate {
+        return (MoveClass::Good, format!("Solid move (loss {:.1}%)", ctx.loss));
+    }
+
+    // 8. Blunder (Fatal) - never in the very first 2 moves (ply < 4)
+    let lost_piece_unjustified = ctx.has_sacrifice && ctx.opp_favored_after && ctx.loss > 14.0;
+    if ctx.ply >= 4 && (ctx.allows_mate || lost_piece_unjustified) {
+        let msg = if ctx.allows_mate {
+            format!("Allows forced mate; {best_san} was required")
+        } else {
+            format!("Blunder dropping {:.0}% win chance; best was {best_san}", ctx.loss)
+        };
+        return (MoveClass::Blunder, msg);
+    }
+
+    // 9. Miss (Missed opportunity after opponent error)
+    if ctx.prev_loss >= 12.0 && ctx.win_before >= 65.0 && ctx.win_after >= 45.0 && ctx.loss > 3.5 {
+        return (
+            MoveClass::Miss,
+            format!("Missed opponent error (win% drop {:.1}%); best was {best_san}", ctx.loss),
+        );
+    }
+
+    // 10. Inaccuracy (Slip)
+    if (ctx.ply < 4 && ctx.loss > 3.5) || (ctx.loss > 3.5 && ctx.loss <= 7.0 && !ctx.missed_mate) {
+        return (
+            MoveClass::Inaccuracy,
+            format!("Slight inaccuracy; better was {best_san}"),
+        );
+    }
+
+    // 11. Mistake (Error)
+    let msg = if ctx.missed_mate {
+        format!("Missed forced mate with {best_san}")
+    } else {
+        format!("Mistake; {best_san} was much stronger")
+    };
+    (MoveClass::Mistake, msg)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn base_ctx() -> MoveContext {
+        MoveContext {
+            ply: 10,
+            legal_count: 25,
+            win_before: 55.0,
+            win_after: 55.0,
+            loss: 0.0,
+            sharpness: 3.0,
+            is_best_move: false,
+            is_book: false,
+            is_simple_recapture: false,
+            is_check_after: false,
+            has_sacrifice: false,
+            sacrifice_role: None,
+            is_piece_sac: false,
+            sac_has_payoff: false,
+            allows_mate: false,
+            missed_mate: false,
+            opp_favored_after: false,
+            prev_loss: 0.0,
+            player_elo: 1400,
+        }
+    }
+
+    #[test]
+    fn classify_all_move_states() {
+        let mut c = base_ctx();
+        c.legal_count = 1;
+        assert_eq!(classify_move(&c, "Kh1").0, MoveClass::Forced);
+
+        let mut c = base_ctx();
+        c.is_book = true;
+        c.loss = 2.0;
+        assert_eq!(classify_move(&c, "e4").0, MoveClass::Book);
+
+        let mut c = base_ctx();
+        c.is_best_move = true;
+        c.is_piece_sac = true;
+        c.sacrifice_role = Some(Role::Knight);
+        c.sac_has_payoff = true;
+        c.sharpness = 16.0;
+        assert_eq!(classify_move(&c, "Nxf7+").0, MoveClass::Brilliant);
+
+        let mut c = base_ctx();
+        c.is_best_move = true;
+        c.sharpness = 18.0;
+        assert_eq!(classify_move(&c, "Qd5").0, MoveClass::Great);
+
+        let mut c = base_ctx();
+        c.is_best_move = true;
+        assert_eq!(classify_move(&c, "Nf3").0, MoveClass::Best);
+
+        let mut c = base_ctx();
+        c.loss = 0.8;
+        assert_eq!(classify_move(&c, "Be2").0, MoveClass::Excellent);
+
+        let mut c = base_ctx();
+        c.loss = 2.5;
+        assert_eq!(classify_move(&c, "O-O").0, MoveClass::Good);
+
+        let mut c = base_ctx();
+        c.loss = 22.0;
+        c.allows_mate = true;
+        assert_eq!(classify_move(&c, "h3").0, MoveClass::Blunder);
+
+        let mut c = base_ctx();
+        c.ply = 2;
+        c.loss = 18.0;
+        c.has_sacrifice = true;
+        c.opp_favored_after = true;
+        assert_eq!(classify_move(&c, "Nf3").0, MoveClass::Inaccuracy);
+
+        let mut c = base_ctx();
+        c.prev_loss = 16.0;
+        c.win_before = 72.0;
+        c.win_after = 55.0;
+        c.loss = 17.0;
+        assert_eq!(classify_move(&c, "Qxd7").0, MoveClass::Miss);
+
+        let mut c = base_ctx();
+        c.loss = 5.5;
+        assert_eq!(classify_move(&c, "Re1").0, MoveClass::Inaccuracy);
+
+        let mut c = base_ctx();
+        c.loss = 10.0;
+        assert_eq!(classify_move(&c, "Rad1").0, MoveClass::Mistake);
     }
 }
