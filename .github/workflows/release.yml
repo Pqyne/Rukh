@@ -1,0 +1,67 @@
+name: Build and Release Rukh
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v0.2.0)'
+        required: true
+        default: 'v0.2.0'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build release binary
+        run: cargo build --release --bin rukh
+
+      - name: Package release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist/Rukh | Out-Null
+          Copy-Item target/release/rukh.exe dist/Rukh/rukh.exe -Force
+          if (Test-Path assets) {
+            Copy-Item assets dist/Rukh/assets -Recurse -Force
+          }
+          if (Test-Path README.md) {
+            Copy-Item README.md dist/Rukh/README.md -Force
+          }
+          Compress-Archive -Path dist/Rukh/* -DestinationPath dist/Rukh-windows-x64.zip -Force
+          Copy-Item target/release/rukh.exe dist/rukh.exe -Force
+
+      - name: Determine tag name
+        id: meta
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "workflow_dispatch") {
+            $tag = "${{ inputs.tag }}"
+          } else {
+            $tag = "${{ github.ref_name }}"
+          }
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: Rukh ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          files: |
+            dist/rukh.exe
+            dist/Rukh-windows-x64.zip
