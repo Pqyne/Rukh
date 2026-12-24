@@ -188,7 +188,7 @@ impl GameReview {
             let sacrifice = detect_sacrifice(pos_before, pos_after, played, &after_line.pv);
             let is_piece_sac = sacrifice
                 .as_ref()
-                .map(|s| s.role != Role::Pawn || sharpness >= 12.0)
+                .map(|s| s.role != Role::Pawn && s.value_lost >= 200)
                 .unwrap_or(false);
 
             // Simple recapture on the same square opponent just captured on.
@@ -401,17 +401,22 @@ pub fn classify_move(ctx: &MoveContext, best_san: &str) -> (MoveClass, String) {
         return (MoveClass::Book, "Standard opening book theory".to_string());
     }
 
-    // 3. Brilliant (Sacrifice)
+    // 3. Brilliant (Sacrifice) - strict Chess.com-inspired rules:
+    //    - Must be a true piece sacrifice (not a pawn, not a simple recapture/trade).
+    //    - Must be the engine's best or near-best move (loss <= 0.5%).
+    //    - Position must not already be completely winning (<= 85%) or lost (>= 35%).
+    //    - Sacrifice must be clearly better than alternatives (sharpness >= 8%) and maintain payoff.
     let sac_allowed_for_elo = ctx.player_elo < 2000 || ctx.sharpness >= 14.0;
-    if (ctx.is_best_move || ctx.loss <= 0.8)
+    if (ctx.is_best_move || ctx.loss <= 0.5)
         && ctx.is_piece_sac
         && ctx.sac_has_payoff
         && sac_allowed_for_elo
+        && !ctx.is_simple_recapture
         && !ctx.allows_mate
         && !ctx.missed_mate
         && ctx.win_before >= 35.0
-        && ctx.win_before <= 88.0
-        && (ctx.sharpness >= 8.0 || ctx.is_check_after)
+        && ctx.win_before <= 85.0
+        && ctx.sharpness >= 8.0
     {
         let rname = ctx.sacrifice_role.map(role_label).unwrap_or("Piece");
         return (

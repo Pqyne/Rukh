@@ -5,3 +5,7 @@
 assets/ai_config.json
 assets/recent_users.json
 *.pdb
+
+assets/ai_config.json
+assets/internet_pref.json
+rukh_crash.log

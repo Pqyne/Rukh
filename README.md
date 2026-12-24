@@ -13,6 +13,11 @@ Lightweight desktop chess analyzer built with `eframe/egui`, `shakmaty`, and `re
 - Unique tools: **Control Heatmap**, **Opponent Threat Arrow**, **Sharpness / Only-Move (!)** detector, and **Time-Trouble** error correlation.
 
 
+## Privacy & Offline Mode
+- **Local Game Review**: All game reviews, move classifications, accuracy calculations, and engine analysis run **100% locally** on your device.
+- **Internet Usage (Optional)**: Internet access is only used to fetch external data that cannot be stored offline (Chess.com / Lichess game imports, player avatars, opening book/engine downloads, and optional Groq AI explanations).
+- You can **decline internet access on first launch** or toggle it on/off at any time from **Settings > Online & Privacy**.
+
 ## Attributions
 - Chess piece SVG sets (`cburnett`, `merida`, `california`, etc.) are fetched from [lichess-org/lila](https://github.com/lichess-org/lila) (CC BY-SA / respective piece licenses).
 - ECO opening book is fetched from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0).

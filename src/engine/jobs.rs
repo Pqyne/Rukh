@@ -99,7 +99,9 @@ fn live_thread(choice: EngineChoice, threads: usize, hash_mb: usize, cmd_rx: Rec
                 }
             }
         }
-        let eng = engine.as_mut().unwrap();
+        let Some(eng) = engine.as_mut() else {
+            continue;
+        };
         let ev2 = ev.clone();
         let mut on_info = |info: &SearchInfo| {
             let _ = ev2.send(LiveEvent::Info { job, info: info.clone() });
@@ -178,7 +180,10 @@ impl ReviewRunner {
                         Ok(mut eng) => {
                             let mut sink = |_: &SearchInfo| {};
                             'outer: loop {
-                                let next = queue.lock().unwrap().pop_front();
+                                let next = queue
+                                    .lock()
+                                    .unwrap_or_else(|e| e.into_inner())
+                                    .pop_front();
                                 let Some(chunk) = next else { break };
                                 for t in chunk {
                                     if cancel.load(Ordering::Relaxed) {

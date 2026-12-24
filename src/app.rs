@@ -25,6 +25,94 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+struct InternetPref {
+    asked: bool,
+    online_enabled: bool,
+}
+
+impl InternetPref {
+    fn path() -> PathBuf {
+        PathBuf::from("assets/internet_pref.json")
+    }
+    fn load() -> Self {
+        std::fs::read_to_string(Self::path())
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or(Self {
+                asked: false,
+                online_enabled: false,
+            })
+    }
+    fn save(&self) {
+        if let Some(p) = Self::path().parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::write(Self::path(), json);
+        }
+    }
+}
+
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+struct StarredUsers {
+    lichess: Option<String>,
+    chesscom: Option<String>,
+}
+
+impl StarredUsers {
+    fn path() -> PathBuf {
+        PathBuf::from("assets/starred_users.json")
+    }
+    fn load() -> Self {
+        if let Ok(s) = std::fs::read_to_string(Self::path()) {
+            if let Ok(parsed) = serde_json::from_str::<Self>(&s) {
+                return parsed;
+            }
+        }
+        // Migrate legacy single-user file if present.
+        let mut out = Self::default();
+        if let Ok(raw) = std::fs::read_to_string("assets/starred_user.txt") {
+            if let Some((plat, uname)) = raw.trim().split_once(':') {
+                let u = uname.trim();
+                if !u.is_empty() {
+                    if plat.eq_ignore_ascii_case("lichess") {
+                        out.lichess = Some(u.to_string());
+                    } else if plat.eq_ignore_ascii_case("chesscom") {
+                        out.chesscom = Some(u.to_string());
+                    }
+                }
+            }
+        }
+        out
+    }
+    fn save(&self) {
+        if let Some(p) = Self::path().parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::write(Self::path(), json);
+        }
+    }
+    fn is_starred(&self, is_lichess: bool, user: &str) -> bool {
+        let slot = if is_lichess { &self.lichess } else { &self.chesscom };
+        slot.as_deref().map(|s| s.eq_ignore_ascii_case(user.trim())).unwrap_or(false)
+    }
+    fn toggle(&mut self, is_lichess: bool, user: &str) {
+        let clean = user.trim();
+        if clean.is_empty() {
+            return;
+        }
+        let slot = if is_lichess { &mut self.lichess } else { &mut self.chesscom };
+        if slot.as_deref().map(|s| s.eq_ignore_ascii_case(clean)).unwrap_or(false) {
+            *slot = None;
+        } else {
+            *slot = Some(clean.to_string());
+        }
+        self.save();
+    }
+}
+
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 struct RecentUsers {
     lichess: Vec<String>,
     chesscom: Vec<String>,
@@ -74,6 +162,7 @@ struct EngineMatchConfig {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Screen {
     Home,
+    ReviewHub,
     Workspace,
 }
 
@@ -182,11 +271,23 @@ pub struct RukhApp {
     import_user: String,
     import_pgn: String,
     import_results: Vec<ImportedSummary>,
+    import_history: Vec<(ImportTab, String, Vec<ImportedSummary>)>,
+    import_last_query: (ImportTab, String),
+    import_limit: usize,
+    import_no_more: bool,
     import_err: Option<String>,
     import_rx: Option<Receiver<Result<Vec<ImportedSummary>, String>>>,
     recent_users: RecentUsers,
+    starred_users: StarredUsers,
 
     show_settings: bool,
+    settings_tab: usize,
+    online_enabled: bool,
+    show_internet_prompt: bool,
+    show_feedback: bool,
+    feedback_text: String,
+    feedback_status: Option<String>,
+    feedback_rx: Option<Receiver<Result<(), String>>>,
     show_history: bool,
     review_history: ReviewHistory,
     ai_cfg: AiConfig,
@@ -230,8 +331,12 @@ impl RukhApp {
         }
         let engine_choice = available_engines[0].clone();
 
+        let internet_pref = InternetPref::load();
+        let online_enabled = internet_pref.online_enabled;
+        let show_internet_prompt = !internet_pref.asked;
+
         let book = OpeningBook::load_local(&assets_dir.join("openings"));
-        let book_dl = if !assets_dir.join("openings/a.tsv").exists() {
+        let book_dl = if online_enabled && !assets_dir.join("openings/a.tsv").exists() {
             let dir = assets_dir.join("openings");
             let (tx, rx) = mpsc::channel();
             std::thread::spawn(move || {
@@ -240,6 +345,24 @@ impl RukhApp {
             Some(rx)
         } else {
             None
+        };
+
+        let has_stockfish = available_engines.iter().any(|c| {
+            matches!(c, EngineChoice::Uci(p) if p
+                .file_stem()
+                .map(|s| s.to_string_lossy().to_lowercase().contains("stockfish"))
+                .unwrap_or(false))
+        });
+        let (sf_dl_rx, sf_dl_status) = if !has_stockfish {
+            let dir = engines_dir.clone();
+            let hw_clone = hw.clone();
+            let (tx, rx) = mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = tx.send(stockfish_dl::download_stockfish(&dir, &hw_clone, &|_| {}));
+            });
+            (Some(rx), Some("Downloading Stockfish (default engine)...".into()))
+        } else {
+            (None, None)
         };
 
         let threads = if hw.is_low_end() { 1 } else { (hw.logical_cores / 2).clamp(1, 4) };
@@ -291,8 +414,8 @@ impl RukhApp {
             replay_speed: 1.0,
             replay_next_at: None,
             replay_step_start: None,
-            sf_dl_rx: None,
-            sf_dl_status: None,
+            sf_dl_rx,
+            sf_dl_status,
             screen: Screen::Home,
             home_active_card: None,
             home_popup_rects: [None; 5],
@@ -336,10 +459,22 @@ impl RukhApp {
             import_user: String::new(),
             import_pgn: String::new(),
             import_results: Vec::new(),
+            import_history: Vec::new(),
+            import_last_query: (ImportTab::Lichess, String::new()),
+            import_limit: 20,
+            import_no_more: false,
             import_err: None,
             import_rx: None,
             recent_users: RecentUsers::load(),
+            starred_users: StarredUsers::load(),
             show_settings: false,
+            settings_tab: 0,
+            online_enabled,
+            show_internet_prompt,
+            show_feedback: false,
+            feedback_text: String::new(),
+            feedback_status: None,
+            feedback_rx: None,
             show_history: false,
             review_history: ReviewHistory::load(),
             ai_cfg: AiConfig::load(),
@@ -747,6 +882,29 @@ impl RukhApp {
         self.trigger_live();
     }
 
+    fn refresh_available_engines(&mut self) {
+        let engines_dir = self.data_dir.join("engines");
+        let local = stockfish_dl::find_local_engines(&engines_dir);
+        let mut next = Vec::new();
+        for p in &local {
+            if p.file_stem()
+                .map(|s| s.to_string_lossy().to_lowercase().contains("stockfish"))
+                .unwrap_or(false)
+            {
+                next.push(EngineChoice::Uci(p.clone()));
+            }
+        }
+        next.push(EngineChoice::Pro);
+        next.push(EngineChoice::Lite);
+        for p in local {
+            let c = EngineChoice::Uci(p);
+            if !next.contains(&c) {
+                next.push(c);
+            }
+        }
+        self.available_engines = next;
+    }
+
     fn preferred_review_engine(&self) -> EngineChoice {
         self.available_engines
             .iter()
@@ -974,18 +1132,26 @@ impl RukhApp {
                     if let Some(m) = mv_opt {
                         if self.explore.is_none()
                             && self.ply == self.game.len()
-                            && self.game.positions[self.ply].is_legal(&m)
+                            && self.game.positions.get(self.ply).is_some_and(|p| p.is_legal(&m))
                         {
                             self.commit_live_move(m.clone());
                             self.ply += 1;
-                            self.play_move_sound(&self.game.positions[self.ply], &m);
-                            if self.game.positions[self.ply].is_game_over() && (self.play_vs_engine.is_some() || self.engine_match.is_some()) {
-                                self.show_game_over = true;
+                            if let Some(pos) = self.game.positions.get(self.ply) {
+                                self.play_move_sound(pos, &m);
+                                if pos.is_game_over() && (self.play_vs_engine.is_some() || self.engine_match.is_some()) {
+                                    self.show_game_over = true;
+                                }
                             }
                             self.trigger_live();
-                            if !self.premove_queue.is_empty() && !self.game.positions[self.ply].is_game_over() {
+                            let not_over = self.game.positions.get(self.ply).is_some_and(|p| !p.is_game_over());
+                            if !self.premove_queue.is_empty() && not_over {
                                 let (pf, pt) = self.premove_queue.remove(0);
-                                let legal = self.game.positions[self.ply].legal_moves();
+                                let legal = self
+                                    .game
+                                    .positions
+                                    .get(self.ply)
+                                    .map(|p| p.legal_moves())
+                                    .unwrap_or_default();
                                 let matches: Vec<Move> = legal
                                     .into_iter()
                                     .filter(|lm| {
@@ -1091,6 +1257,20 @@ impl RukhApp {
                             self.import_results.clear();
                             self.start_review();
                         } else {
+                            let cur_user = self.import_user.trim().to_string();
+                            let prev_user = self.import_last_query.1.trim().to_string();
+                            if !self.import_results.is_empty()
+                                && !prev_user.is_empty()
+                                && (!prev_user.eq_ignore_ascii_case(&cur_user) || self.import_last_query.0 != self.import_tab)
+                            {
+                                let prev = std::mem::take(&mut self.import_results);
+                                self.import_history.push((self.import_last_query.0, self.import_last_query.1.clone(), prev));
+                                if self.import_history.len() > 10 {
+                                    self.import_history.remove(0);
+                                }
+                            }
+                            self.import_last_query = (self.import_tab, cur_user);
+                            self.import_no_more = list.len() < self.import_limit || self.import_limit >= 200;
                             self.import_results = list;
                         }
                         self.import_err = None;
@@ -1109,22 +1289,32 @@ impl RukhApp {
             }
         }
 
+        // Feedback submission response.
+        if let Some(rx) = &self.feedback_rx {
+            if let Ok(res) = rx.try_recv() {
+                self.feedback_rx = None;
+                match res {
+                    Ok(()) => {
+                        self.feedback_text.clear();
+                        self.feedback_status = Some("Thank you! Feedback sent.".into());
+                    }
+                    Err(e) => {
+                        self.feedback_status = Some(format!("Failed to send: {e}"));
+                    }
+                }
+                need_repaint = true;
+            }
+        }
+
         // Stockfish download.
         if let Some(rx) = &self.sf_dl_rx {
             if let Ok(res) = rx.try_recv() {
                 match res {
                     Ok(path) => {
                         let choice = EngineChoice::Uci(path.clone());
+                        self.refresh_available_engines();
                         if !self.available_engines.contains(&choice) {
-                            let is_sf = path
-                                .file_stem()
-                                .map(|s| s.to_string_lossy().to_lowercase().contains("stockfish"))
-                                .unwrap_or(false);
-                            if is_sf {
-                                self.available_engines.insert(0, choice.clone());
-                            } else {
-                                self.available_engines.push(choice.clone());
-                            }
+                            self.available_engines.insert(0, choice.clone());
                         }
                         self.switch_engine(choice);
                         self.sf_dl_status = Some("Stockfish installed and activated.".into());
@@ -1244,18 +1434,18 @@ impl RukhApp {
         let scroll = ctx.input(|i| i.raw_scroll_delta.y);
         if !any_modal {
             if scroll > 0.0 {
-                if let Some((ep, _)) = &self.explore {
+                if let Some((ep, _)) = &mut self.explore {
                     if *ep > 0 {
-                        self.explore.as_mut().unwrap().0 -= 1;
+                        *ep -= 1;
                         self.trigger_live();
                     }
                 } else if self.ply > 0 {
                     self.goto_ply(self.ply - 1);
                 }
             } else if scroll < 0.0 {
-                if let Some((ep, eg)) = &self.explore {
+                if let Some((ep, eg)) = &mut self.explore {
                     if *ep + 1 < eg.len() {
-                        self.explore.as_mut().unwrap().0 += 1;
+                        *ep += 1;
                         self.trigger_live();
                     }
                 } else if self.ply < self.game.len() {
@@ -1300,20 +1490,24 @@ impl RukhApp {
         }
 
         if left {
-            if let Some((ep, _)) = &self.explore {
+            let mut close_explore = false;
+            if let Some((ep, _)) = &mut self.explore {
                 if *ep > 0 {
-                    self.explore.as_mut().unwrap().0 -= 1;
+                    *ep -= 1;
                     self.trigger_live();
                 } else {
-                    self.explore = None;
+                    close_explore = true;
                 }
             } else if self.ply > 0 {
                 self.goto_ply(self.ply - 1);
             }
+            if close_explore {
+                self.explore = None;
+            }
         } else if right {
-            if let Some((ep, eg)) = &self.explore {
+            if let Some((ep, eg)) = &mut self.explore {
                 if *ep + 1 < eg.len() {
-                    self.explore.as_mut().unwrap().0 += 1;
+                    *ep += 1;
                     self.trigger_live();
                 }
             } else if self.ply < self.game.len() {
@@ -1371,11 +1565,33 @@ impl eframe::App for RukhApp {
             if self.show_settings {
                 self.draw_settings_modal(ctx);
             }
+            if self.show_feedback {
+                self.draw_feedback_modal(ctx);
+            }
             if self.show_custom_pos {
                 self.draw_custom_pos_modal(ctx);
             }
             if self.show_ev_e_modal {
                 self.draw_eve_modal(ctx);
+            }
+            if self.show_internet_prompt {
+                self.draw_internet_prompt_modal(ctx);
+            }
+            return;
+        }
+        if self.screen == Screen::ReviewHub {
+            self.draw_review_hub_screen(ctx);
+            if self.show_history {
+                self.draw_history_modal(ctx);
+            }
+            if self.show_settings {
+                self.draw_settings_modal(ctx);
+            }
+            if self.show_feedback {
+                self.draw_feedback_modal(ctx);
+            }
+            if self.show_internet_prompt {
+                self.draw_internet_prompt_modal(ctx);
             }
             return;
         }
@@ -1441,6 +1657,10 @@ impl eframe::App for RukhApp {
                             self.board_state.reset_selection();
                             self.trigger_live();
                         } else {
+                            let was_review = self.play_vs_engine.is_none()
+                                && self.engine_match.is_none()
+                                && !self.analysis_mode
+                                && !self.game.is_empty();
                             if let Some(r) = self.review_runner.take() {
                                 r.cancel();
                             }
@@ -1452,7 +1672,11 @@ impl eframe::App for RukhApp {
                             self.resign_armed = false;
                             self.play_vs_engine = None;
                             self.engine_match = None;
-                            self.screen = Screen::Home;
+                            if was_review {
+                                self.screen = Screen::ReviewHub;
+                            } else {
+                                self.screen = Screen::Home;
+                            }
                         }
                     }
                     if let Some(tex) = &self.app_icon_tex {
@@ -1704,6 +1928,9 @@ impl eframe::App for RukhApp {
         if self.show_settings {
             self.draw_settings_modal(ctx);
         }
+        if self.show_feedback {
+            self.draw_feedback_modal(ctx);
+        }
         if self.show_custom_pos {
             self.draw_custom_pos_modal(ctx);
         }
@@ -1801,7 +2028,8 @@ impl RukhApp {
         let modal_open = self.show_import
             || self.show_settings
             || self.show_custom_pos
-            || self.show_ev_e_modal;
+            || self.show_ev_e_modal
+            || self.show_internet_prompt;
 
         let accents: [Color32; 5] = [
             ACCENT,
@@ -1838,7 +2066,7 @@ impl RukhApp {
                     }
                     ui.label(RichText::new("RUKH").strong().size(42.0).color(ACCENT));
                     ui.label(
-                        RichText::new("Fast Offline Chess Analyzer & Engine Suite")
+                        RichText::new("Fast Offline Chess Analyzer & Tools")
                             .size(15.0)
                             .color(TEXT_DIM),
                     );
@@ -1978,8 +2206,15 @@ impl RukhApp {
                     if let Some(cur) = stay_in_current {
                         self.home_active_card = Some(cur);
                     } else {
-                        self.home_active_card =
-                            (0..5).find(|&i| card_rects[i].expand(2.0).contains(pos));
+                        let hovered = (0..5).find(|&i| card_rects[i].expand(2.0).contains(pos));
+                        if hovered == Some(2) && ctx.input(|i| i.pointer.primary_clicked()) {
+                            self.home_active_card = None;
+                            self.play_vs_engine = None;
+                            self.engine_match = None;
+                            self.screen = Screen::ReviewHub;
+                        } else {
+                            self.home_active_card = hovered;
+                        }
                     }
                 } else {
                     self.home_active_card = None;
@@ -2118,8 +2353,10 @@ impl RukhApp {
                     let ucis = FORCED_OPENINGS.get(op_idx).map(|x| x.1).unwrap_or("");
                     for uci_s in ucis.split_whitespace() {
                         if let Ok(uci) = uci_s.parse::<shakmaty::uci::UciMove>() {
-                            if let Ok(mv) = uci.to_move(g.positions.last().unwrap()) {
-                                g.push_move(mv);
+                            if let Some(last) = g.positions.last() {
+                                if let Ok(mv) = uci.to_move(last) {
+                                    g.push_move(mv);
+                                }
                             }
                         }
                     }
@@ -2262,100 +2499,134 @@ impl RukhApp {
                 }
             }
             2 => {
-                ui.label(
-                    RichText::new(
-                        "Fetch recent games from Lichess or Chess.com, or paste any PGN for full move classification & accuracy.",
-                    )
-                    .small()
-                    .color(TEXT_DIM),
-                );
-                ui.add_space(6.0);
-                let url_resp = ui.add(
-                    egui::TextEdit::singleline(&mut self.import_pgn)
-                        .hint_text("Paste Chess.com or Lichess game URL...")
-                        .desired_width(ui.available_width()),
-                );
-                let enter_pressed = url_resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
-                ui.add_space(6.0);
-                let clicked_analyze = ui
-                    .add(
-                        egui::Button::new(
-                            RichText::new("Analyze Link")
-                                .strong()
-                                .size(14.0)
-                                .color(Color32::WHITE),
-                        )
-                        .fill(accent)
-                        .min_size(Vec2::new(ui.available_width(), 32.0)),
-                    )
-                    .clicked();
-                if (clicked_analyze || enter_pressed) && !self.import_pgn.trim().is_empty() && self.import_rx.is_none() {
-                    let input = self.import_pgn.trim().to_string();
-                    self.home_active_card = None;
-                    self.play_vs_engine = None;
-                    self.engine_match = None;
-                    self.import_err = None;
-                    let (tx, rx) = mpsc::channel();
-                    std::thread::spawn(move || {
-                        let _ = tx.send(import_url_or_pgn(&input));
-                    });
-                    self.import_rx = Some(rx);
-                }
-                ui.add_space(6.0);
-                if let Ok(raw) = std::fs::read_to_string("assets/starred_user.txt") {
-                    if let Some((plat, uname)) = raw.trim().split_once(':') {
-                        let is_li = plat.eq_ignore_ascii_case("lichess");
-                        let btn_lbl = format!("★ Games: {uname}");
-                        if ui
-                            .add(
-                                egui::Button::new(
-                                    RichText::new(btn_lbl).strong().size(13.5).color(Color32::WHITE),
-                                )
-                                .fill(Color32::from_rgb(175, 130, 42))
-                                .min_size(Vec2::new(ui.available_width(), 30.0)),
-                            )
-                            .clicked()
-                            && self.import_rx.is_none()
-                        {
-                            let user = uname.to_string();
-                            self.home_active_card = None;
-                            self.play_vs_engine = None;
-                            self.engine_match = None;
-                            self.import_tab = if is_li { ImportTab::Lichess } else { ImportTab::ChessCom };
-                            self.import_user = user.clone();
-                            self.import_results.clear();
-                            self.import_err = None;
-                            self.show_import = true;
-                            let (tx, rx) = mpsc::channel();
-                            std::thread::spawn(move || {
-                                let res = if is_li {
-                                    lichess::fetch_user_games(&user, 20)
-                                } else {
-                                    chesscom::fetch_user_games(&user, 20)
-                                };
-                                let _ = tx.send(res);
-                            });
-                            self.import_rx = Some(rx);
-                        }
-                        ui.add_space(6.0);
-                    }
-                }
                 if ui
                     .add(
                         egui::Button::new(
-                            RichText::new("Import & Review Game")
+                            RichText::new("  Open Review Hub  ")
                                 .strong()
-                                .size(13.5)
+                                .size(14.5)
                                 .color(Color32::WHITE),
                         )
-                        .min_size(Vec2::new(ui.available_width(), 30.0)),
+                        .fill(Color32::from_rgb(43, 90, 145))
+                        .stroke(egui::Stroke::new(1.2_f32, Color32::from_rgb(78, 134, 198)))
+                        .corner_radius(CornerRadius::same(12))
+                        .min_size(Vec2::new(ui.available_width(), 36.0)),
                     )
                     .clicked()
                 {
                     self.home_active_card = None;
                     self.play_vs_engine = None;
                     self.engine_match = None;
-                    self.show_import = true;
+                    self.screen = Screen::ReviewHub;
+                }
+                ui.add_space(6.0);
+                ui.separator();
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new(
+                        "Search games by player on Lichess or Chess.com, or paste any game URL / PGN for full review.",
+                    )
+                    .small()
+                    .color(TEXT_DIM),
+                );
+                ui.add_space(6.0);
+                // Platform switcher directly inside Review Game menu.
+                let mut cur_li = self.import_tab == ImportTab::Lichess;
+                ui.horizontal(|ui| {
+                    if ui.selectable_label(!cur_li, "Chess.com").clicked() {
+                        self.import_tab = ImportTab::ChessCom;
+                        cur_li = false;
+                    }
+                    if ui.selectable_label(cur_li, "Lichess").clicked() {
+                        self.import_tab = ImportTab::Lichess;
+                        cur_li = true;
+                    }
+                });
+                ui.add_space(4.0);
+                let mut quick_fetch: Option<(bool, String)> = None;
+                ui.horizontal(|ui| {
+                    let hint = if cur_li { "Lichess username..." } else { "Chess.com username..." };
+                    let u_resp = ui.add(
+                        egui::TextEdit::singleline(&mut self.import_user)
+                            .hint_text(hint)
+                            .desired_width((ui.available_width() - 78.0).max(120.0)),
+                    );
+                    let u_enter = u_resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                    let can_fetch = !self.import_user.trim().is_empty() && self.import_rx.is_none();
+                    if ui.add_enabled(can_fetch, egui::Button::new("Fetch")).clicked() || (u_enter && can_fetch) {
+                        quick_fetch = Some((cur_li, self.import_user.trim().to_string()));
+                    }
+                });
+                let recents = if cur_li {
+                    self.recent_users.lichess.clone()
+                } else {
+                    self.recent_users.chesscom.clone()
+                };
+                if !recents.is_empty() {
+                    ui.add_space(3.0);
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(RichText::new("Recent:").small().color(TEXT_DIM));
+                        for name in recents.iter().take(4) {
+                            let btn = if let Some(tex) = self.avatars.get(name, !cur_li) {
+                                egui::Button::image_and_text((tex.id(), Vec2::splat(16.0)), RichText::new(name).small())
+                            } else {
+                                egui::Button::new(RichText::new(name).small())
+                            };
+                            if ui.add_enabled(self.import_rx.is_none(), btn).clicked() {
+                                self.import_user = name.clone();
+                                quick_fetch = Some((cur_li, name.clone()));
+                            }
+                        }
+                    });
+                }
+                ui.add_space(6.0);
+                // Favorites for BOTH Chess.com and Lichess (cached in memory).
+                let favs: [(bool, &str, &Option<String>); 2] = [
+                    (false, "Chess.com", &self.starred_users.chesscom),
+                    (true, "Lichess", &self.starred_users.lichess),
+                ];
+                for (is_li, plat_lbl, opt_name) in favs {
+                    if let Some(uname) = opt_name {
+                        let btn_lbl = format!("★ {plat_lbl}: {uname}");
+                        let btn = if let Some(tex) = self.avatars.get(uname, !is_li) {
+                            egui::Button::image_and_text(
+                                (tex.id(), Vec2::splat(18.0)),
+                                RichText::new(btn_lbl).strong().size(13.0).color(Color32::WHITE),
+                            )
+                        } else {
+                            egui::Button::new(
+                                RichText::new(btn_lbl).strong().size(13.0).color(Color32::WHITE),
+                            )
+                        }
+                        .fill(if is_li { Color32::from_rgb(70, 115, 165) } else { Color32::from_rgb(175, 130, 42) })
+                        .min_size(Vec2::new(ui.available_width(), 28.0));
+                        if ui.add(btn).clicked() && self.import_rx.is_none() {
+                            quick_fetch = Some((is_li, uname.clone()));
+                        }
+                        ui.add_space(4.0);
+                    }
+                }
+                if let Some((is_li, user)) = quick_fetch {
+                    self.recent_users.push(is_li, &user);
+                    self.home_active_card = None;
+                    self.play_vs_engine = None;
+                    self.engine_match = None;
+                    self.import_tab = if is_li { ImportTab::Lichess } else { ImportTab::ChessCom };
+                    self.import_user = user.clone();
+                    self.import_results.clear();
+                    self.import_err = None;
+                    self.show_import = false;
+                    self.screen = Screen::ReviewHub;
+                    let (tx, rx) = mpsc::channel();
+                    std::thread::spawn(move || {
+                        let res = if is_li {
+                            lichess::fetch_user_games(&user, 20)
+                        } else {
+                            chesscom::fetch_user_games(&user, 20)
+                        };
+                        let _ = tx.send(res);
+                    });
+                    self.import_rx = Some(rx);
                 }
             }
             3 => {
@@ -2488,7 +2759,7 @@ impl RukhApp {
 
     fn draw_custom_pos_modal(&mut self, ctx: &egui::Context) {
         let mut open = self.show_custom_pos;
-        egui::Window::new("Custom Position Editor")
+        let win_resp = egui::Window::new("Custom Position Editor")
             .open(&mut open)
             .resizable(false)
             .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
@@ -2651,7 +2922,7 @@ impl RukhApp {
                     }
                 }
             });
-        if !open {
+        if !open || win_resp.map(|r| clicked_outside_rect(ctx, "custom_pos", r.response.rect)).unwrap_or(false) {
             self.show_custom_pos = false;
         }
     }
@@ -2831,7 +3102,7 @@ impl RukhApp {
     fn draw_review_picker_modal(&mut self, ctx: &egui::Context) {
         let mut open = self.show_review_picker;
         let mut start_with: Option<EngineChoice> = None;
-        egui::Window::new("Choose Review Engine")
+        let win_resp = egui::Window::new("Choose Review Engine")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -2927,11 +3198,12 @@ impl RukhApp {
                 ui.horizontal(|ui| {
                     if ui.button("Download More Engines...").clicked() {
                         self.show_review_picker = false;
+                        self.settings_tab = 1;
                         self.show_settings = true;
                     }
                 });
             });
-        if !open {
+        if !open || win_resp.map(|r| clicked_outside_rect(ctx, "review_picker", r.response.rect)).unwrap_or(false) {
             self.show_review_picker = false;
         }
         if let Some(c) = start_with {
@@ -2946,7 +3218,7 @@ impl RukhApp {
     fn draw_eve_modal(&mut self, ctx: &egui::Context) {
         let mut open = self.show_ev_e_modal;
         let mut start_match = false;
-        egui::Window::new("Engine vs Engine Match")
+        let win_resp = egui::Window::new("Engine vs Engine Match")
             .open(&mut open)
             .collapsible(false)
             .resizable(false)
@@ -3021,7 +3293,7 @@ impl RukhApp {
                     self.screen = Screen::Workspace;
                 }
             });
-        if !open {
+        if !open || win_resp.map(|r| clicked_outside_rect(ctx, "eve", r.response.rect)).unwrap_or(false) {
             self.show_ev_e_modal = false;
         }
         if start_match {
@@ -3095,7 +3367,7 @@ impl RukhApp {
             } else {
                 None
             };
-            draw_player_bar(ui, &self.game, top_color, &self.review, self.ply, &mut self.avatars, replay_deduct);
+            draw_player_bar(ui, &self.game, top_color, &self.review, self.ply, &mut self.avatars, self.online_enabled, replay_deduct);
 
             ui.horizontal(|ui| {
                 let live_white_score = self
@@ -3253,7 +3525,7 @@ impl RukhApp {
                 }
             });
 
-            draw_player_bar(ui, &self.game, bot_color, &self.review, self.ply, &mut self.avatars, replay_deduct);
+            draw_player_bar(ui, &self.game, bot_color, &self.review, self.ply, &mut self.avatars, self.online_enabled, replay_deduct);
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 let btn_size = Vec2::new(64.0, 42.0);
@@ -3380,7 +3652,7 @@ impl RukhApp {
                         .on_hover_text("Undo last move against the engine")
                         .clicked()
                     {
-                        let player_color = self.play_vs_engine.unwrap();
+                        if let Some(player_color) = self.play_vs_engine {
                         let cur_turn = self.game.positions.last().map(|p| p.turn()).unwrap_or(Color::White);
                         let pop_n = if cur_turn == player_color && self.game.len() >= 2 { 2 } else { 1 };
                         for _ in 0..pop_n {
@@ -3405,6 +3677,7 @@ impl RukhApp {
                         self.manual_outcome = None;
                         self.goto_ply(self.game.len());
                         self.trigger_live();
+                        }
                     }
                 }
                 ui.add_space(10.0);
@@ -4074,9 +4347,706 @@ impl RukhApp {
         ui.label(RichText::new("- Time Trouble: correlates clock < 30s with mistakes.").small().color(TEXT_DIM));
     }
 
+    fn draw_review_hub_screen(&mut self, ctx: &egui::Context) {
+        let mut quick_fetch: Option<(bool, String)> = None;
+        let busy = self.import_rx.is_some();
+
+        egui::TopBottomPanel::top("review_hub_topbar")
+            .frame(
+                egui::Frame::new()
+                    .fill(PANEL_BG_DARK)
+                    .inner_margin(egui::Margin::symmetric(16, 10)),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    let home_btn = if let Some(tex) = &self.menu_icons.home {
+                        egui::Button::image_and_text((tex.id(), Vec2::splat(16.0)), "Home")
+                    } else {
+                        egui::Button::new("Home")
+                    };
+                    if ui.add(home_btn).clicked() {
+                        self.screen = Screen::Home;
+                    }
+                    ui.separator();
+                    if let Some(tex) = &self.app_icon_tex {
+                        ui.image((tex.id(), Vec2::splat(22.0)));
+                    }
+                    ui.label(RichText::new("Game Review Hub").strong().size(18.0).color(Color32::WHITE));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        let set_btn = if let Some(tex) = &self.menu_icons.settings {
+                            egui::Button::image_and_text((tex.id(), Vec2::splat(15.0)), "Settings")
+                        } else {
+                            egui::Button::new("Settings")
+                        };
+                        if ui.add(set_btn).clicked() {
+                            self.refresh_available_engines();
+                            self.show_settings = true;
+                        }
+                        let hist_btn = if let Some(tex) = &self.menu_icons.history {
+                            egui::Button::image_and_text((tex.id(), Vec2::splat(15.0)), "History")
+                        } else {
+                            egui::Button::new("History")
+                        };
+                        if ui.add(hist_btn).clicked() {
+                            self.show_history = true;
+                        }
+                    });
+                });
+            });
+
+        egui::CentralPanel::default()
+            .frame(egui::Frame::new().fill(Color32::from_rgb(22, 21, 19)).inner_margin(20.0))
+            .show(ctx, |ui| {
+                let show_results = busy || !self.import_results.is_empty() || self.import_err.is_some();
+                let slide_id = egui::Id::new("review_hub_slide");
+                let mut slide_t = ctx.data_mut(|d| d.get_temp::<f32>(slide_id).unwrap_or(if show_results { 1.0 } else { 0.0 }));
+                let target = if show_results { 1.0 } else { 0.0 };
+                let dt = ctx.input(|i| i.unstable_dt).clamp(0.001, 0.05);
+                if (slide_t - target).abs() > 0.005 {
+                    slide_t += (target - slide_t) * (10.0 * dt).min(1.0);
+                    ctx.request_repaint();
+                } else {
+                    slide_t = target;
+                }
+                ctx.data_mut(|d| d.insert_temp(slide_id, slide_t));
+
+                let total_w = ui.available_width();
+                let gap = 16.0 * slide_t;
+                let centered_max_w = 620.0_f32.min(total_w);
+                let left_target_w = 380.0_f32.min((total_w * 0.42).max(320.0));
+                let left_w = centered_max_w + (left_target_w - centered_max_w) * slide_t;
+                let left_pad = ((total_w - centered_max_w) * 0.5).max(0.0) * (1.0 - slide_t);
+
+                ui.horizontal_top(|ui| {
+                    if left_pad > 0.5 {
+                        ui.add_space(left_pad);
+                    }
+                    // Main Search / Favorites / Link panel (centered before search, slides left on search).
+                    ui.vertical(|ui| {
+                        ui.set_width(left_w);
+                        ScrollArea::vertical()
+                            .id_salt("review_hub_left_scroll")
+                            .auto_shrink([false, false])
+                            .show(ui, |ui| {
+                        let heading_sz = 20.0 - 3.0 * slide_t;
+                        let body_sz = 15.5 - 1.5 * slide_t;
+                        let btn_h = 44.0 - 8.0 * slide_t;
+
+                        // Smooth slide-down player profile summary card when viewing results.
+                        let prof_user = self.import_user.trim().to_string();
+                        if slide_t > 0.05 && !prof_user.is_empty() && !self.import_results.is_empty() {
+                            let is_li = self.import_tab == ImportTab::Lichess;
+                            let plc = prof_user.to_lowercase();
+                            let (mut w_cnt, mut l_cnt, mut d_cnt) = (0usize, 0usize, 0usize);
+                            for it in &self.import_results {
+                                let hdr = |k: &str| -> &str {
+                                    it.game.headers.iter().find(|(hk, _)| hk.eq_ignore_ascii_case(k)).map(|(_, hv)| hv.trim()).unwrap_or("")
+                                };
+                                let wn = hdr("White").to_lowercase();
+                                let bn = hdr("Black").to_lowercase();
+                                match hdr("Result") {
+                                    "1-0" if wn == plc => w_cnt += 1,
+                                    "0-1" if bn == plc => w_cnt += 1,
+                                    "1-0" if bn == plc => l_cnt += 1,
+                                    "0-1" if wn == plc => l_cnt += 1,
+                                    "1/2-1/2" => d_cnt += 1,
+                                    _ => {}
+                                }
+                            }
+                            let drop_off = (1.0 - slide_t) * -18.0;
+                            ui.add_space(drop_off.max(0.0));
+                            egui::Frame::new()
+                                .fill(Color32::from_rgb(38, 42, 48))
+                                .stroke(egui::Stroke::new(1.0_f32, Color32::from_rgb(78, 134, 198)))
+                                .corner_radius(CornerRadius::same(12))
+                                .inner_margin(14.0)
+                                .show(ui, |ui| {
+                                    ui.set_min_width(ui.available_width());
+                                    ui.horizontal(|ui| {
+                                        if let Some(tex) = self.avatars.get(&prof_user, !is_li) {
+                                            ui.image((tex.id(), Vec2::splat(42.0)));
+                                        } else {
+                                            let (r, _) = ui.allocate_exact_size(Vec2::splat(42.0), Sense::hover());
+                                            ui.painter().circle_filled(r.center(), 20.0, Color32::from_rgb(43, 90, 145));
+                                            let ch = prof_user.chars().next().unwrap_or('?').to_ascii_uppercase().to_string();
+                                            ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, ch, egui::FontId::proportional(19.0), Color32::WHITE);
+                                        }
+                                        ui.add_space(8.0);
+                                        ui.vertical(|ui| {
+                                            ui.label(RichText::new(&prof_user).strong().size(17.0).color(Color32::WHITE));
+                                            let plat_txt = if is_li { "Lichess" } else { "Chess.com" };
+                                            ui.label(RichText::new(format!("{plat_txt}  •  {} games", self.import_results.len())).small().color(TEXT_DIM));
+                                            ui.horizontal(|ui| {
+                                                ui.label(RichText::new(format!("W: {w_cnt}")).strong().size(12.5).color(Color32::from_rgb(108, 182, 74)));
+                                                ui.label(RichText::new(format!("L: {l_cnt}")).strong().size(12.5).color(Color32::from_rgb(220, 92, 88)));
+                                                ui.label(RichText::new(format!("D: {d_cnt}")).strong().size(12.5).color(Color32::from_rgb(165, 170, 178)));
+                                            });
+                                        });
+                                    });
+                                });
+                            ui.add_space(12.0 * slide_t);
+                        }
+
+                        if self.online_enabled {
+                        egui::Frame::new()
+                            .fill(PANEL_BG)
+                            .corner_radius(CornerRadius::same(12))
+                            .inner_margin(18.0)
+                            .show(ui, |ui| {
+                                ui.set_min_width(ui.available_width());
+                                ui.label(RichText::new("Search Player Games").strong().size(heading_sz).color(Color32::WHITE));
+                                ui.add_space(10.0);
+                                let mut cur_li = self.import_tab == ImportTab::Lichess;
+                                ui.horizontal(|ui| {
+                                    if ui
+                                        .selectable_label(!cur_li, RichText::new("  Chess.com  ").strong().size(body_sz))
+                                        .clicked()
+                                    {
+                                        self.import_tab = ImportTab::ChessCom;
+                                        cur_li = false;
+                                    }
+                                    ui.add_space(6.0);
+                                    if ui
+                                        .selectable_label(cur_li, RichText::new("  Lichess  ").strong().size(body_sz))
+                                        .clicked()
+                                    {
+                                        self.import_tab = ImportTab::Lichess;
+                                        cur_li = true;
+                                    }
+                                });
+                                ui.add_space(10.0);
+                                ui.horizontal(|ui| {
+                                    let u_preview = self.import_user.trim().to_string();
+                                    if !u_preview.is_empty() {
+                                        if let Some(tex) = self.avatars.get(&u_preview, !cur_li) {
+                                            ui.image((tex.id(), Vec2::splat(28.0)));
+                                        }
+                                    }
+                                    let hint = if cur_li { "Lichess username..." } else { "Chess.com username..." };
+                                    let resp = ui.add(
+                                        egui::TextEdit::singleline(&mut self.import_user)
+                                            .font(egui::FontId::proportional(body_sz))
+                                            .hint_text(hint)
+                                            .margin(egui::Margin::symmetric(10, 8))
+                                            .desired_width((ui.available_width() - 52.0).max(140.0)),
+                                    );
+                                    let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                                    let u_clean = self.import_user.trim().to_string();
+                                    if !u_clean.is_empty() {
+                                        let mut starred = StarredUsers::load();
+                                        let is_starred = starred.is_starred(cur_li, &u_clean);
+                                        let lbl = if is_starred { "★" } else { "☆" };
+                                        if ui
+                                            .add(egui::Button::new(RichText::new(lbl).size(19.0)).min_size(Vec2::splat(36.0)))
+                                            .on_hover_text("Pin/unpin favorite for this platform")
+                                            .clicked()
+                                        {
+                                            starred.toggle(cur_li, &u_clean);
+                                        }
+                                    }
+                                    if enter && !u_clean.is_empty() && !busy {
+                                        quick_fetch = Some((cur_li, u_clean));
+                                    }
+                                });
+                                ui.add_space(10.0);
+                                let can_fetch = !self.import_user.trim().is_empty() && !busy;
+                                if ui
+                                    .add_enabled(
+                                        can_fetch,
+                                        egui::Button::new(RichText::new("Fetch Recent Games").strong().size(body_sz).color(Color32::WHITE))
+                                            .fill(ACCENT)
+                                            .min_size(Vec2::new(ui.available_width(), btn_h)),
+                                    )
+                                    .clicked()
+                                {
+                                    quick_fetch = Some((cur_li, self.import_user.trim().to_string()));
+                                }
+                                let recents = if cur_li {
+                                    self.recent_users.lichess.clone()
+                                } else {
+                                    self.recent_users.chesscom.clone()
+                                };
+                                if !recents.is_empty() {
+                                    ui.add_space(12.0);
+                                    ui.label(RichText::new("Recent").size(13.5).color(TEXT_DIM));
+                                    ui.add_space(4.0);
+                                    ui.horizontal_wrapped(|ui| {
+                                        for name in recents {
+                                            let btn = if let Some(tex) = self.avatars.get(&name, !cur_li) {
+                                                egui::Button::image_and_text(
+                                                    (tex.id(), Vec2::splat(20.0)),
+                                                    RichText::new(&name).size(14.0),
+                                                )
+                                            } else {
+                                                egui::Button::new(RichText::new(&name).size(14.0))
+                                            }
+                                            .min_size(Vec2::new(0.0, 30.0));
+                                            if ui.add_enabled(!busy, btn).clicked() {
+                                                self.import_user = name.clone();
+                                                quick_fetch = Some((cur_li, name));
+                                            }
+                                        }
+                                    });
+                                }
+                            });
+
+                        ui.add_space(14.0);
+
+                        egui::Frame::new()
+                            .fill(PANEL_BG)
+                            .corner_radius(CornerRadius::same(12))
+                            .inner_margin(18.0)
+                            .show(ui, |ui| {
+                                ui.set_min_width(ui.available_width());
+                                ui.label(RichText::new("Favorite Accounts").strong().size(heading_sz).color(Color32::WHITE));
+                                ui.add_space(8.0);
+                                let starred = StarredUsers::load();
+                                let any_fav = starred.chesscom.is_some() || starred.lichess.is_some();
+                                if !any_fav {
+                                    ui.label(
+                                        RichText::new("Star a Chess.com or Lichess player above to pin them here.")
+                                            .size(14.0)
+                                            .color(TEXT_DIM),
+                                    );
+                                } else {
+                                    for (is_li, plat_lbl, opt_name) in [
+                                        (false, "Chess.com", &starred.chesscom),
+                                        (true, "Lichess", &starred.lichess),
+                                    ] {
+                                        if let Some(uname) = opt_name {
+                                            let btn_lbl = format!("★ {plat_lbl}: {uname}");
+                                            let btn = if let Some(tex) = self.avatars.get(uname, !is_li) {
+                                                egui::Button::image_and_text(
+                                                    (tex.id(), Vec2::splat(24.0)),
+                                                    RichText::new(btn_lbl).strong().size(body_sz).color(Color32::WHITE),
+                                                )
+                                            } else {
+                                                egui::Button::new(
+                                                    RichText::new(btn_lbl).strong().size(body_sz).color(Color32::WHITE),
+                                                )
+                                            }
+                                            .fill(if is_li { Color32::from_rgb(70, 115, 165) } else { Color32::from_rgb(175, 130, 42) })
+                                            .min_size(Vec2::new(ui.available_width(), btn_h));
+                                            if ui.add_enabled(!busy, btn).clicked() {
+                                                quick_fetch = Some((is_li, uname.clone()));
+                                            }
+                                            ui.add_space(6.0);
+                                        }
+                                    }
+                                }
+                            });
+
+                        ui.add_space(14.0);
+                        } else {
+                            egui::Frame::new()
+                                .fill(PANEL_BG)
+                                .corner_radius(CornerRadius::same(12))
+                                .inner_margin(16.0)
+                                .show(ui, |ui| {
+                                    ui.set_min_width(ui.available_width());
+                                    ui.label(RichText::new("Offline Mode Active").strong().size(heading_sz).color(Color32::from_rgb(230, 185, 85)));
+                                    ui.add_space(6.0);
+                                    ui.label(
+                                        RichText::new("Chess.com and Lichess search are disabled because internet access is turned off. Game review still runs 100% locally via pasted PGN.")
+                                            .size(13.5)
+                                            .color(TEXT_DIM),
+                                    );
+                                    ui.add_space(10.0);
+                                    if ui
+                                        .add(
+                                            egui::Button::new(RichText::new("Enable Internet in Settings").strong().size(14.0).color(Color32::WHITE))
+                                                .fill(ACCENT)
+                                                .min_size(Vec2::new(ui.available_width(), 36.0)),
+                                        )
+                                        .clicked()
+                                    {
+                                        self.settings_tab = 4;
+                                        self.show_settings = true;
+                                    }
+                                });
+                            ui.add_space(14.0);
+                        }
+
+                        egui::Frame::new()
+                            .fill(PANEL_BG)
+                            .corner_radius(CornerRadius::same(12))
+                            .inner_margin(18.0)
+                            .show(ui, |ui| {
+                                ui.set_min_width(ui.available_width());
+                                ui.label(RichText::new("Analyze Link or PGN").strong().size(heading_sz).color(Color32::WHITE));
+                                ui.add_space(8.0);
+                                ui.add(
+                                    egui::TextEdit::multiline(&mut self.import_pgn)
+                                        .font(egui::FontId::proportional(body_sz - 1.0))
+                                        .hint_text("Paste Chess.com / Lichess game URL or full PGN...")
+                                        .desired_rows(3)
+                                        .desired_width(ui.available_width()),
+                                );
+                                ui.add_space(10.0);
+                                let can_analyze = !self.import_pgn.trim().is_empty() && !busy;
+                                if ui
+                                    .add_enabled(
+                                        can_analyze,
+                                        egui::Button::new(RichText::new("Analyze Link / PGN").strong().size(body_sz).color(Color32::WHITE))
+                                            .fill(Color32::from_rgb(56, 110, 175))
+                                            .min_size(Vec2::new(ui.available_width(), btn_h)),
+                                    )
+                                    .clicked()
+                                {
+                                    let input = self.import_pgn.trim().to_string();
+                                    self.import_err = None;
+                                    let (tx, rx) = mpsc::channel();
+                                    std::thread::spawn(move || {
+                                        let _ = tx.send(import_url_or_pgn(&input));
+                                    });
+                                    self.import_rx = Some(rx);
+                                }
+                            });
+                            });
+                    });
+
+                    // Right column: slides in smoothly as `slide_t` goes 0.0 -> 1.0.
+                    if slide_t > 0.02 {
+                        ui.add_space(gap);
+                        ui.vertical(|ui| {
+                            egui::Frame::new()
+                                .fill(PANEL_BG)
+                                .corner_radius(CornerRadius::same(12))
+                                .inner_margin(16.0)
+                                .show(ui, |ui| {
+                                    ui.set_min_size(Vec2::new(ui.available_width(), ui.available_height()));
+                                    ui.horizontal(|ui| {
+                                        if !self.import_history.is_empty() && !busy {
+                                            if ui
+                                                .add(
+                                                    egui::Button::new(RichText::new("<- Back").strong().size(13.0).color(Color32::WHITE))
+                                                        .fill(PANEL_BG_DARK)
+                                                        .min_size(Vec2::new(66.0, 26.0)),
+                                                )
+                                                .on_hover_text("Back to previous player's games")
+                                                .clicked()
+                                            {
+                                                if let Some((ptab, puser, pres)) = self.import_history.pop() {
+                                                    self.import_tab = ptab;
+                                                    self.import_user = puser.clone();
+                                                    self.import_last_query = (ptab, puser);
+                                                    self.import_results = pres;
+                                                    self.import_err = None;
+                                                }
+                                            }
+                                            ui.add_space(6.0);
+                                        }
+                                        ui.label(RichText::new("Games to Review").strong().size(18.0).color(Color32::WHITE));
+                                        if busy {
+                                            ui.add_space(8.0);
+                                            ui.spinner();
+                                            ui.label(RichText::new("Loading games...").size(13.5).color(TEXT_DIM));
+                                        }
+                                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                            ui.add_space(6.0);
+                                            // Red-on-hover X close button replaces "Clear".
+                                            let x_id = egui::Id::new("review_hub_close_x_hov");
+                                            let x_hov = ui.ctx().data_mut(|d| d.get_temp::<bool>(x_id).unwrap_or(false));
+                                            let x_fill = if x_hov {
+                                                Color32::from_rgb(195, 58, 54)
+                                            } else {
+                                                PANEL_BG_DARK
+                                            };
+                                            let x_resp = ui.add(
+                                                egui::Button::new(RichText::new("X").strong().size(13.5).color(Color32::WHITE))
+                                                    .fill(x_fill)
+                                                    .min_size(Vec2::new(30.0, 26.0)),
+                                            );
+                                            ui.ctx().data_mut(|d| d.insert_temp(x_id, x_resp.hovered()));
+                                            if x_resp.on_hover_text("Close games list").clicked() && !busy {
+                                                self.import_results.clear();
+                                                self.import_err = None;
+                                            }
+                                        });
+                                    });
+                                    if let Some(err) = &self.import_err {
+                                        ui.add_space(6.0);
+                                        ui.label(RichText::new(err).size(14.0).color(Color32::from_rgb(235, 95, 90)));
+                                    }
+                                    ui.add_space(10.0);
+                                    let mut chosen: Option<usize> = None;
+                                    let searched_lc = self.import_user.trim().to_lowercase();
+                                    let is_chesscom = self.import_tab == ImportTab::ChessCom;
+                                    let mut last_date = String::new();
+                                    ScrollArea::vertical().show(ui, |ui| {
+                                        for (idx, item) in self.import_results.iter().enumerate() {
+                                            let g = &item.game;
+                                            let hdr = |k: &str| -> &str {
+                                                g.headers
+                                                    .iter()
+                                                    .find(|(hk, _)| hk.eq_ignore_ascii_case(k))
+                                                    .map(|(_, hv)| hv.trim())
+                                                    .unwrap_or("")
+                                            };
+                                            let white_name = hdr("White");
+                                            let black_name = hdr("Black");
+                                            let white_elo = hdr("WhiteElo");
+                                            let black_elo = hdr("BlackElo");
+                                            let result = hdr("Result");
+                                            let termination = hdr("Termination");
+                                            let opening = hdr("Opening");
+                                            let date_str = hdr("Date");
+
+                                            // Group games under a Date header.
+                                            if !date_str.is_empty() && date_str != last_date {
+                                                if !last_date.is_empty() {
+                                                    ui.add_space(6.0);
+                                                }
+                                                ui.label(
+                                                    RichText::new(date_str)
+                                                        .strong()
+                                                        .size(13.5)
+                                                        .color(Color32::from_rgb(185, 190, 198)),
+                                                );
+                                                ui.add_space(3.0);
+                                                last_date = date_str.to_string();
+                                            }
+
+                                            let user_is_white = !searched_lc.is_empty() && white_name.to_lowercase() == searched_lc;
+                                            let user_is_black = !searched_lc.is_empty() && black_name.to_lowercase() == searched_lc;
+
+                                            let bar_col: Color32 = match result {
+                                                "1-0" if user_is_white => Color32::from_rgb(108, 182, 74),
+                                                "0-1" if user_is_black => Color32::from_rgb(108, 182, 74),
+                                                "1-0" if user_is_black => Color32::from_rgb(214, 72, 68),
+                                                "0-1" if user_is_white => Color32::from_rgb(214, 72, 68),
+                                                "1/2-1/2" => Color32::from_rgb(148, 152, 160),
+                                                _ => Color32::from_rgb(90, 92, 98),
+                                            };
+
+                                            let term_lc = termination.to_lowercase();
+                                            let term_badge: Option<(&str, Color32)> = if term_lc.contains("checkmate") || term_lc.contains("won by checkmate") {
+                                                Some(("Checkmate", Color32::from_rgb(230, 145, 44)))
+                                            } else if term_lc.contains("resign") {
+                                                Some(("Resign", Color32::from_rgb(180, 140, 100)))
+                                            } else if term_lc.contains("time") || term_lc.contains("forfeit") {
+                                                Some(("Time", Color32::from_rgb(92, 139, 176)))
+                                            } else if term_lc.contains("stalemate") || term_lc.contains("repetition") || term_lc.contains("draw") {
+                                                Some(("Draw", Color32::from_rgb(138, 142, 150)))
+                                            } else {
+                                                None
+                                            };
+
+                                            let w_label = if !white_elo.is_empty() {
+                                                format!("{white_name} ({white_elo})")
+                                            } else {
+                                                white_name.to_string()
+                                            };
+                                            let b_label = if !black_elo.is_empty() {
+                                                format!("{black_name} ({black_elo})")
+                                            } else {
+                                                black_name.to_string()
+                                            };
+
+                                            let resp = egui::Frame::new()
+                                                .fill(PANEL_BG_DARK)
+                                                .corner_radius(CornerRadius::same(8))
+                                                .inner_margin(egui::Margin::symmetric(10, 8))
+                                                .show(ui, |ui| {
+                                                    ui.horizontal(|ui| {
+                                                        // Vertical WIN / LOSS / DRAW bar on the left edge.
+                                                        let (bar_r, _) = ui.allocate_exact_size(Vec2::new(5.0, 40.0), Sense::hover());
+                                                        ui.painter().rect_filled(bar_r, CornerRadius::same(3), bar_col);
+                                                        ui.add_space(6.0);
+
+                                                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                                            if ui
+                                                                .add(
+                                                                    egui::Button::new(RichText::new("Review").strong().size(14.0).color(Color32::WHITE))
+                                                                        .fill(ACCENT)
+                                                                        .min_size(Vec2::new(82.0, 32.0)),
+                                                                )
+                                                                .clicked()
+                                                            {
+                                                                chosen = Some(idx);
+                                                            }
+                                                            ui.add_space(8.0);
+                                                            let moves_n = (g.len() + 1) / 2;
+                                                            let tc_raw = hdr("TimeControl");
+                                                            let tc_short = if let Some((b, inc)) = tc_raw.split_once('+') {
+                                                                if let Ok(sec) = b.parse::<u32>() {
+                                                                    format!("{}+{inc}", sec / 60)
+                                                                } else {
+                                                                    tc_raw.to_string()
+                                                                }
+                                                            } else {
+                                                                tc_raw.to_string()
+                                                            };
+                                                            for (pill_txt, pill_col) in [
+                                                                (if moves_n > 0 { format!("{moves_n} moves") } else { String::new() }, Color32::from_rgb(155, 165, 175)),
+                                                                (tc_short.clone(), Color32::from_rgb(130, 165, 195)),
+                                                            ] {
+                                                                if !pill_txt.is_empty() {
+                                                                    egui::Frame::new()
+                                                                        .fill(Color32::from_rgb(38, 37, 34))
+                                                                        .corner_radius(CornerRadius::same(4))
+                                                                        .inner_margin(egui::Margin::symmetric(7, 3))
+                                                                        .show(ui, |ui| {
+                                                                            ui.label(RichText::new(pill_txt).size(11.5).color(pill_col));
+                                                                        });
+                                                                }
+                                                            }
+                                                            ui.with_layout(Layout::top_down(Align::LEFT), |ui| {
+                                                                // Single-line player header (never wraps).
+                                                                ui.horizontal(|ui| {
+                                                                    let (left_name, left_lbl, left_is_white, right_name, right_lbl, right_is_white) =
+                                                                        if user_is_black {
+                                                                            (black_name, &b_label, false, white_name, &w_label, true)
+                                                                        } else {
+                                                                            (white_name, &w_label, true, black_name, &b_label, false)
+                                                                        };
+                                                                    for (side_idx, (pname, plbl, is_w)) in [
+                                                                        (left_name, left_lbl, left_is_white),
+                                                                        (right_name, right_lbl, right_is_white),
+                                                                    ]
+                                                                    .iter()
+                                                                    .enumerate()
+                                                                    {
+                                                                        if side_idx == 1 {
+                                                                            ui.label(RichText::new("vs").size(12.5).color(TEXT_DIM));
+                                                                        }
+                                                                        if let Some(tex) = self.avatars.get(pname, is_chesscom) {
+                                                                            ui.image((tex.id(), Vec2::splat(20.0)));
+                                                                        } else {
+                                                                            let (r, _) = ui.allocate_exact_size(Vec2::splat(20.0), Sense::hover());
+                                                                            let bg = if *is_w { Color32::from_rgb(80, 125, 175) } else { Color32::from_rgb(150, 80, 95) };
+                                                                            ui.painter().circle_filled(r.center(), 9.0, bg);
+                                                                            let ch = pname.chars().next().unwrap_or(if *is_w { 'W' } else { 'B' }).to_ascii_uppercase().to_string();
+                                                                            ui.painter().text(r.center(), egui::Align2::CENTER_CENTER, ch, egui::FontId::proportional(11.0), Color32::WHITE);
+                                                                        }
+                                                                        let king_glyph = if *is_w { "♔" } else { "♚" };
+                                                                        let king_col = if *is_w { Color32::from_rgb(245, 245, 240) } else { Color32::from_rgb(40, 40, 44) };
+                                                                        ui.label(RichText::new(king_glyph).size(15.0).color(king_col));
+                                                                        ui.add(egui::Label::new(RichText::new(*plbl).strong().size(13.5).color(Color32::WHITE)).truncate());
+                                                                    }
+                                                                });
+                                                                ui.add_space(2.0);
+                                                                // Single-line opening & termination (no ECO prefix, no date).
+                                                                ui.horizontal(|ui| {
+                                                                    if let Some((t_lbl, t_col)) = term_badge {
+                                                                        ui.label(RichText::new(t_lbl).size(12.0).color(t_col));
+                                                                    }
+                                                                    if !opening.is_empty() {
+                                                                        let op_txt = if term_badge.is_some() {
+                                                                            format!("• {opening}")
+                                                                        } else {
+                                                                            opening.to_string()
+                                                                        };
+                                                                        ui.add(egui::Label::new(RichText::new(op_txt).size(12.0).color(Color32::from_rgb(175, 165, 145))).truncate());
+                                                                    }
+                                                                });
+                                                            });
+                                                        });
+                                                    });
+                                                })
+                                                .response
+                                                .interact(Sense::click());
+                                            if resp.hovered() {
+                                                ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                            }
+                                            if resp.clicked() {
+                                                chosen = Some(idx);
+                                            }
+                                            ui.add_space(6.0);
+                                        }
+                                        // Pagination: load older games until no more exist or max limit reached.
+                                        ui.add_space(6.0);
+                                        if !self.import_results.is_empty() && !self.import_user.trim().is_empty() {
+                                            if self.import_no_more {
+                                                ui.vertical_centered(|ui| {
+                                                    ui.label(
+                                                        RichText::new("Reached oldest available games.")
+                                                            .small()
+                                                            .color(TEXT_DIM),
+                                                    );
+                                                });
+                                            } else {
+                                                ui.vertical_centered(|ui| {
+                                                    if ui
+                                                        .add_enabled(
+                                                            !busy,
+                                                            egui::Button::new(
+                                                                RichText::new(format!(
+                                                                    "Load Older Games ({} loaded)",
+                                                                    self.import_results.len()
+                                                                ))
+                                                                .strong()
+                                                                .color(Color32::WHITE),
+                                                            )
+                                                            .fill(Color32::from_rgb(56, 110, 175))
+                                                            .min_size(Vec2::new(220.0, 34.0)),
+                                                        )
+                                                        .clicked()
+                                                    {
+                                                        let next_lim = (self.import_limit + 20).min(200);
+                                                        self.import_limit = next_lim;
+                                                        let is_li = self.import_tab == ImportTab::Lichess;
+                                                        let user = self.import_user.trim().to_string();
+                                                        let (tx, rx) = mpsc::channel();
+                                                        std::thread::spawn(move || {
+                                                            let res = if is_li {
+                                                                lichess::fetch_user_games(&user, next_lim)
+                                                            } else {
+                                                                chesscom::fetch_user_games(&user, next_lim)
+                                                            };
+                                                            let _ = tx.send(res);
+                                                        });
+                                                        self.import_rx = Some(rx);
+                                                    }
+                                                });
+                                            }
+                                            ui.add_space(8.0);
+                                        }
+                                    });
+                                    if let Some(idx) = chosen {
+                                        let g = self.import_results[idx].game.clone();
+                                        self.play_vs_engine = None;
+                                        self.set_analysis_mode(false);
+                                        let searched = self.import_user.trim().to_lowercase();
+                                        let flip_to_black = !searched.is_empty()
+                                            && g.headers
+                                                .iter()
+                                                .any(|(k, v)| k.eq_ignore_ascii_case("Black") && v.trim().to_lowercase() == searched);
+                                        self.load_game(g);
+                                        self.flipped = flip_to_black;
+                                        self.screen = Screen::Workspace;
+                                        self.start_review();
+                                    }
+                                });
+                        });
+                    }
+                });
+            });
+
+        if let Some((is_li, user)) = quick_fetch {
+            self.recent_users.push(is_li, &user);
+            self.import_tab = if is_li { ImportTab::Lichess } else { ImportTab::ChessCom };
+            self.import_user = user.clone();
+            self.import_results.clear();
+            self.import_limit = 20;
+            self.import_no_more = false;
+            self.import_err = None;
+            let (tx, rx) = mpsc::channel();
+            std::thread::spawn(move || {
+                let res = if is_li {
+                    lichess::fetch_user_games(&user, 20)
+                } else {
+                    chesscom::fetch_user_games(&user, 20)
+                };
+                let _ = tx.send(res);
+            });
+            self.import_rx = Some(rx);
+        }
+    }
+
     fn draw_import_modal(&mut self, ctx: &egui::Context) {
         let mut open = self.show_import;
-        egui::Window::new("Import Game")
+        let win_resp = egui::Window::new("Import Game")
             .open(&mut open)
             .resizable(true)
             .default_width(600.0)
@@ -4095,28 +5065,24 @@ impl RukhApp {
                         let mut trigger_fetch: Option<String> = None;
                         ui.horizontal(|ui| {
                             ui.label("Username:");
+                            let u_preview = self.import_user.trim().to_string();
+                            if !u_preview.is_empty() {
+                                if let Some(tex) = self.avatars.get(&u_preview, !is_lichess) {
+                                    ui.image((tex.id(), Vec2::splat(20.0)));
+                                }
+                            }
                             let resp = ui.text_edit_singleline(&mut self.import_user);
                             let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
                             if (ui.add_enabled(!busy, egui::Button::new("Fetch Recent")).clicked() || enter) && !busy {
                                 trigger_fetch = Some(self.import_user.clone());
                             }
-                            let u = self.import_user.trim();
+                            let u = self.import_user.trim().to_string();
                             if !u.is_empty() {
-                                let plat = if is_lichess { "lichess" } else { "chesscom" };
-                                let cur_val = format!("{plat}:{u}");
-                                let saved = std::fs::read_to_string("assets/starred_user.txt")
-                                    .unwrap_or_default()
-                                    .trim()
-                                    .to_string();
-                                let is_starred = saved.eq_ignore_ascii_case(&cur_val);
+                                let mut starred = StarredUsers::load();
+                                let is_starred = starred.is_starred(is_lichess, &u);
                                 let lbl = if is_starred { "★ Starred" } else { "☆ Star" };
-                                if ui.button(lbl).on_hover_text("Pin this player to Review Game menu").clicked() {
-                                    let _ = std::fs::create_dir_all("assets");
-                                    if is_starred {
-                                        let _ = std::fs::remove_file("assets/starred_user.txt");
-                                    } else {
-                                        let _ = std::fs::write("assets/starred_user.txt", &cur_val);
-                                    }
+                                if ui.button(lbl).on_hover_text("Pin this player for this platform in Review Game menu").clicked() {
+                                    starred.toggle(is_lichess, &u);
                                 }
                             }
                         });
@@ -4129,7 +5095,12 @@ impl RukhApp {
                             ui.horizontal_wrapped(|ui| {
                                 ui.label(RichText::new("Recent:").small().color(TEXT_DIM));
                                 for name in recents {
-                                    if ui.add_enabled(!busy, egui::Button::new(RichText::new(&name).small())).clicked() {
+                                    let btn = if let Some(tex) = self.avatars.get(&name, !is_lichess) {
+                                        egui::Button::image_and_text((tex.id(), Vec2::splat(16.0)), RichText::new(&name).small())
+                                    } else {
+                                        egui::Button::new(RichText::new(&name).small())
+                                    };
+                                    if ui.add_enabled(!busy, btn).clicked() {
                                         self.import_user = name.clone();
                                         trigger_fetch = Some(name);
                                     }
@@ -4292,7 +5263,7 @@ impl RukhApp {
                     }
                 }
             });
-        if !open {
+        if !open || win_resp.map(|r| clicked_outside_rect(ctx, "import", r.response.rect)).unwrap_or(false) {
             self.show_import = false;
         }
     }
@@ -4301,7 +5272,7 @@ impl RukhApp {
         let mut open = self.show_history;
         let mut load_pgn: Option<String> = None;
         let mut delete_id: Option<u64> = None;
-        egui::Window::new("Reviewed Games History")
+        let win_resp = egui::Window::new("Reviewed Games History")
             .open(&mut open)
             .collapsible(false)
             .resizable(true)
@@ -4369,128 +5340,435 @@ impl RukhApp {
                 }
             }
         }
-        if !open {
+        if !open || win_resp.map(|r| clicked_outside_rect(ctx, "history", r.response.rect)).unwrap_or(false) {
             self.show_history = false;
         }
     }
 
+    fn draw_internet_prompt_modal(&mut self, ctx: &egui::Context) {
+        let screen = ctx.screen_rect();
+        egui::Area::new(egui::Id::new("internet_prompt_backdrop"))
+            .order(egui::Order::Middle)
+            .fixed_pos(screen.min)
+            .show(ctx, |ui| {
+                let (r, _) = ui.allocate_exact_size(screen.size(), Sense::click_and_drag());
+                ui.painter().rect_filled(r, 0.0, Color32::from_black_alpha(150));
+            });
+
+        egui::Window::new("Internet Access")
+            .collapsible(false)
+            .resizable(false)
+            .order(egui::Order::Foreground)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .default_width(440.0)
+            .show(ctx, |ui| {
+                ui.add_space(4.0);
+                ui.label(
+                    RichText::new("Rukh reviews games 100% locally on your device.")
+                        .strong()
+                        .size(15.5)
+                        .color(Color32::WHITE),
+                );
+                ui.add_space(6.0);
+                ui.label(
+                    RichText::new(
+                        "Internet is only used to fetch Chess.com / Lichess games, player avatars, and opening books. If you decline, online search options will be hidden. You can re-enable internet anytime in Settings.",
+                    )
+                    .size(13.5)
+                    .color(TEXT_DIM),
+                );
+                ui.add_space(14.0);
+                ui.horizontal(|ui| {
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new("Allow Internet").strong().size(14.0).color(Color32::WHITE))
+                                .fill(ACCENT)
+                                .min_size(Vec2::new(190.0, 38.0)),
+                        )
+                        .clicked()
+                    {
+                        self.online_enabled = true;
+                        self.show_internet_prompt = false;
+                        InternetPref { asked: true, online_enabled: true }.save();
+                        self.status_msg = Some("Internet features enabled.".into());
+                    }
+                    ui.add_space(8.0);
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new("Stay Offline").strong().size(14.0).color(Color32::WHITE))
+                                .fill(Color32::from_rgb(78, 76, 72))
+                                .min_size(Vec2::new(190.0, 38.0)),
+                        )
+                        .clicked()
+                    {
+                        self.online_enabled = false;
+                        self.show_internet_prompt = false;
+                        InternetPref { asked: true, online_enabled: false }.save();
+                        self.status_msg = Some("Offline mode enabled. Online features hidden.".into());
+                    }
+                });
+                ui.add_space(4.0);
+            });
+    }
+
+    fn draw_feedback_modal(&mut self, ctx: &egui::Context) {
+        let mut open = self.show_feedback;
+        let win_resp = egui::Window::new("Send Feedback")
+            .open(&mut open)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .fixed_size(Vec2::new(420.0, 260.0))
+            .show(ctx, |ui| {
+                ui.add_space(4.0);
+                if !self.online_enabled {
+                    ui.label(
+                        RichText::new("Internet access is currently disabled.")
+                            .strong()
+                            .color(Color32::from_rgb(235, 175, 75)),
+                    );
+                    ui.add_space(6.0);
+                    ui.label(
+                        RichText::new("Enable Internet in Settings > Online to send feedback directly from the app.")
+                            .small()
+                            .color(TEXT_DIM),
+                    );
+                    ui.add_space(10.0);
+                    if ui.button("Open Online Settings").clicked() {
+                        self.show_feedback = false;
+                        self.show_settings = true;
+                        self.settings_tab = 4;
+                    }
+                    return;
+                }
+                ui.label(
+                    RichText::new("Share a bug report or suggestion. No account needed.")
+                        .small()
+                        .color(TEXT_DIM),
+                );
+                ui.add_space(6.0);
+                ui.add(
+                    egui::TextEdit::multiline(&mut self.feedback_text)
+                        .desired_rows(5)
+                        .desired_width(f32::INFINITY)
+                        .hint_text("Write your feedback here..."),
+                );
+                ui.add_space(8.0);
+                let busy = self.feedback_rx.is_some();
+                let msg = self.feedback_text.trim().to_string();
+                let can_send = !busy && msg.len() >= 3;
+                ui.horizontal(|ui| {
+                    if ui
+                        .add_enabled(
+                            can_send,
+                            egui::Button::new(
+                                RichText::new(if busy { "Sending..." } else { "Send Feedback" })
+                                    .strong()
+                                    .color(Color32::WHITE),
+                            )
+                            .fill(Color32::from_rgb(43, 90, 145))
+                            .min_size(Vec2::new(130.0, 30.0)),
+                        )
+                        .clicked()
+                    {
+                        let endpoint = std::fs::read_to_string(self.data_dir.join("assets/feedback_config.json"))
+                            .ok()
+                            .and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
+                            .and_then(|v| v.get("endpoint").and_then(|e| e.as_str()).map(|s| s.trim().to_string()))
+                            .unwrap_or_default();
+                        if endpoint.is_empty() {
+                            self.feedback_status = Some("Feedback endpoint not configured yet (assets/feedback_config.json).".into());
+                        } else {
+                            let (tx, rx) = mpsc::channel();
+                            self.feedback_rx = Some(rx);
+                            self.feedback_status = None;
+                            std::thread::spawn(move || {
+                                let payload = serde_json::json!({
+                                    "message": msg,
+                                    "version": "v0.3.0",
+                                });
+                                let res = ureq::post(&endpoint)
+                                    .set("Content-Type", "application/json")
+                                    .send_json(payload)
+                                    .map(|_| ())
+                                    .map_err(|e| e.to_string());
+                                let _ = tx.send(res);
+                            });
+                        }
+                    }
+                    if let Some(status) = &self.feedback_status {
+                        ui.label(RichText::new(status).small().color(TEXT_DIM));
+                    }
+                });
+            });
+        let outside = win_resp
+            .as_ref()
+            .is_some_and(|r| clicked_outside_rect(ctx, "feedback_modal_outside", r.response.rect));
+        if outside {
+            open = false;
+        }
+        self.show_feedback = open;
+    }
+
     fn draw_settings_modal(&mut self, ctx: &egui::Context) {
         let mut open = self.show_settings;
-        egui::Window::new("Appearance & Engine")
+        const TABS: [&str; 5] = ["Appearance", "Engine", "Controls", "AI Coach", "Online"];
+        let win_resp = egui::Window::new("Settings")
             .open(&mut open)
             .resizable(false)
-            .default_width(380.0)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .default_width(720.0)
             .show(ctx, |ui| {
-                ui.label(RichText::new("Board Theme").strong());
-                egui::ComboBox::from_id_salt("theme_box")
-                    .selected_text(&self.theme_name)
-                    .show_ui(ui, |ui| {
-                        for t in THEMES {
-                            ui.selectable_value(&mut self.theme_name, t.name.to_string(), t.name);
-                        }
-                    });
-
-                ui.label(RichText::new("Piece Set (downloaded from Lichess)").strong());
-                let mut new_set = self.atlas.current_set.clone();
-                egui::ComboBox::from_id_salt("piece_set_box")
-                    .selected_text(&new_set)
-                    .show_ui(ui, |ui| {
-                        for &s in PIECE_SETS {
-                            ui.selectable_value(&mut new_set, s.to_string(), s);
-                        }
-                    });
-                if new_set != self.atlas.current_set {
-                    self.atlas.load_or_fetch(&new_set);
-                }
-
-                ui.add_space(4.0);
-                ui.checkbox(&mut self.hold_and_release, "Enable Hold & Release (Drag & Drop)");
-                ui.checkbox(&mut self.allow_premove, "Enable Premove (play ahead on opponent turn)");
-                if self.allow_premove {
-                    ui.checkbox(&mut self.allow_multipremove, "Enable Multi-Premove (queue multiple moves)");
-                }
-
-                ui.separator();
-                ui.label(RichText::new("Engine").strong());
-                let mut picked = self.engine_choice.clone();
-                egui::ComboBox::from_id_salt("engine_box")
-                    .selected_text(picked.label())
-                    .show_ui(ui, |ui| {
-                        for c in &self.available_engines {
-                            ui.selectable_value(&mut picked, c.clone(), c.label());
-                        }
-                    });
-                if picked != self.engine_choice {
-                    self.switch_engine(picked);
-                }
-                ui.label(RichText::new(stockfish_dl::engine_description(&self.engine_choice)).small().color(TEXT_DIM));
-
-                ui.add_space(6.0);
-                ui.label(RichText::new("Download Open-Source Engines").strong());
-                let sf_busy = self.sf_dl_rx.is_some();
-                for entry in stockfish_dl::ENGINE_CATALOG {
-                    egui::Frame::new()
-                        .fill(PANEL_BG_DARK)
-                        .corner_radius(CornerRadius::same(6))
-                        .inner_margin(8.0)
-                        .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.vertical(|ui| {
-                                    ui.set_max_width(250.0);
-                                    ui.label(RichText::new(entry.name).strong().size(13.0));
-                                    ui.label(RichText::new(entry.description).small().color(TEXT_DIM));
-                                });
-                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                    if ui.add_enabled(!sf_busy, egui::Button::new("Download")).clicked() {
-                                        let hw = self.hw.clone();
-                                        let (tx, rx) = mpsc::channel();
-                                        let entry_ref = entry;
-                                        std::thread::spawn(move || {
-                                            let _ = tx.send(stockfish_dl::download_catalog_engine(
-                                                entry_ref,
-                                                &PathBuf::from("engines"),
-                                                &hw,
-                                            ));
-                                        });
-                                        self.sf_dl_rx = Some(rx);
-                                        self.sf_dl_status = Some(format!("Downloading {}...", entry.name));
-                                    }
-                                });
-                            });
-                        });
-                }
-                if let Some(s) = &self.sf_dl_status {
-                    ui.label(RichText::new(s).small().color(ACCENT));
-                }
-
-                ui.separator();
-                ui.add(egui::Slider::new(&mut self.review_depth, 6..=22).text("Review depth"));
-                let max_w = self.hw.logical_cores.max(1);
-                ui.add(egui::Slider::new(&mut self.review_workers, 1..=max_w).text("Parallel workers"));
-                if ui.add(egui::Slider::new(&mut self.multipv, 1..=5).text("Live lines")).changed() {
-                    self.trigger_live();
-                }
-
-                ui.separator();
-                ui.label(RichText::new("AI Coach (Groq API)").strong());
+                // Horizontal animated tab bar.
+                let mut tab_changed = false;
                 ui.horizontal(|ui| {
-                    ui.label("API Key:");
-                    ui.add(egui::TextEdit::singleline(&mut self.ai_cfg.api_key).password(true).desired_width(210.0));
-                });
-                egui::ComboBox::from_id_salt("groq_model_box")
-                    .selected_text(&self.ai_cfg.model)
-                    .show_ui(ui, |ui| {
-                        for &m in GROQ_MODELS {
-                            ui.selectable_value(&mut self.ai_cfg.model, m.to_string(), m);
+                    for (i, label) in TABS.iter().enumerate() {
+                        let active = self.settings_tab == i;
+                        let bg = if active { ACCENT } else { PANEL_BG_DARK };
+                        let fg = if active { Color32::WHITE } else { TEXT_DIM };
+                        let resp = ui.add(
+                            egui::Button::new(RichText::new(*label).strong().size(13.5).color(fg))
+                                .fill(bg)
+                                .corner_radius(CornerRadius::same(7))
+                                .min_size(Vec2::new(124.0, 34.0)),
+                        );
+                        if resp.clicked() && !active {
+                            self.settings_tab = i;
+                            tab_changed = true;
+                        }
+                    }
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui
+                            .add(
+                                egui::Button::new(RichText::new("Feedback").strong().size(12.5).color(Color32::WHITE))
+                                    .fill(Color32::from_rgb(43, 90, 145))
+                                    .corner_radius(CornerRadius::same(7))
+                                    .min_size(Vec2::new(82.0, 34.0)),
+                            )
+                            .on_hover_text("Send feedback directly from the app")
+                            .clicked()
+                        {
+                            self.show_feedback = true;
                         }
                     });
-                if ui.button("Save AI Settings").clicked() {
-                    self.ai_cfg.save();
-                    self.status_msg = Some("Groq AI settings saved".into());
+                });
+                ui.add_space(6.0);
+                let anim_id = egui::Id::new("settings_tab_anim");
+                let mut anim_t = ctx.data_mut(|d| d.get_temp::<f32>(anim_id).unwrap_or(1.0));
+                if tab_changed {
+                    anim_t = 0.0;
                 }
+                let dt = ctx.input(|i| i.unstable_dt).clamp(0.001, 0.05);
+                if anim_t < 1.0 {
+                    anim_t = (anim_t + dt * 6.5).min(1.0);
+                    ctx.request_repaint();
+                }
+                ctx.data_mut(|d| d.insert_temp(anim_id, anim_t));
+                ui.separator();
+                ui.add_space(6.0);
+
+                egui::Frame::new()
+                    .fill(PANEL_BG_DARK)
+                    .corner_radius(CornerRadius::same(10))
+                    .inner_margin(16.0)
+                    .show(ui, |ui| {
+                        ui.set_min_size(Vec2::new(ui.available_width(), 260.0));
+                        ui.add_space((1.0 - anim_t) * 8.0);
+                        match self.settings_tab {
+                            0 => {
+                                ui.horizontal(|ui| {
+                                    ui.vertical(|ui| {
+                                        ui.set_width(300.0);
+                                        ui.label(RichText::new("Board Theme").strong().size(14.5).color(Color32::WHITE));
+                                        ui.add_space(4.0);
+                                        egui::ComboBox::from_id_salt("theme_box")
+                                            .selected_text(&self.theme_name)
+                                            .show_ui(ui, |ui| {
+                                                for t in THEMES {
+                                                    ui.selectable_value(&mut self.theme_name, t.name.to_string(), t.name);
+                                                }
+                                            });
+                                    });
+                                    ui.add_space(20.0);
+                                    ui.vertical(|ui| {
+                                        ui.label(RichText::new("Piece Set").strong().size(14.5).color(Color32::WHITE));
+                                        ui.add_space(4.0);
+                                        let mut new_set = self.atlas.current_set.clone();
+                                        egui::ComboBox::from_id_salt("piece_set_box")
+                                            .selected_text(&new_set)
+                                            .show_ui(ui, |ui| {
+                                                for &s in PIECE_SETS {
+                                                    ui.selectable_value(&mut new_set, s.to_string(), s);
+                                                }
+                                            });
+                                        if new_set != self.atlas.current_set {
+                                            self.atlas.load_or_fetch(&new_set);
+                                        }
+                                    });
+                                });
+                            }
+                            1 => {
+                                ui.horizontal(|ui| {
+                                    ui.vertical(|ui| {
+                                        ui.set_width(290.0);
+                                        ui.label(RichText::new("Active Engine").strong().size(14.5).color(Color32::WHITE));
+                                        ui.add_space(4.0);
+                                        let mut picked = self.engine_choice.clone();
+                                        egui::ComboBox::from_id_salt("engine_box")
+                                            .selected_text(picked.label())
+                                            .show_ui(ui, |ui| {
+                                                for c in &self.available_engines {
+                                                    ui.selectable_value(&mut picked, c.clone(), c.label());
+                                                }
+                                            });
+                                        if picked != self.engine_choice {
+                                            self.switch_engine(picked);
+                                        }
+                                        ui.add_space(4.0);
+                                        ui.label(RichText::new(stockfish_dl::engine_description(&self.engine_choice)).small().color(TEXT_DIM));
+                                        ui.add_space(12.0);
+                                        ui.add(egui::Slider::new(&mut self.review_depth, 6..=22).text("Review depth"));
+                                        let max_w = self.hw.logical_cores.max(1);
+                                        ui.add(egui::Slider::new(&mut self.review_workers, 1..=max_w).text("Parallel workers"));
+                                        if ui.add(egui::Slider::new(&mut self.multipv, 1..=5).text("Live lines")).changed() {
+                                            self.trigger_live();
+                                        }
+                                    });
+                                    ui.add_space(16.0);
+                                    ui.vertical(|ui| {
+                                        ui.label(RichText::new("Download More Engines").strong().size(14.5).color(Color32::WHITE));
+                                        ui.add_space(4.0);
+                                        let sf_busy = self.sf_dl_rx.is_some();
+                                        ScrollArea::vertical()
+                                            .id_salt("engine_catalog_scroll")
+                                            .max_height(210.0)
+                                            .show(ui, |ui| {
+                                                for entry in stockfish_dl::ENGINE_CATALOG {
+                                                    egui::Frame::new()
+                                                        .fill(PANEL_BG)
+                                                        .corner_radius(CornerRadius::same(6))
+                                                        .inner_margin(6.0)
+                                                        .show(ui, |ui| {
+                                                            ui.horizontal(|ui| {
+                                                                ui.label(RichText::new(entry.name).strong().size(12.5));
+                                                                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                                                                    if ui
+                                                                        .add_enabled(
+                                                                            !sf_busy && self.online_enabled,
+                                                                            egui::Button::new("Download"),
+                                                                        )
+                                                                        .clicked()
+                                                                    {
+                                                                        let hw = self.hw.clone();
+                                                                        let engines_dir = self.data_dir.join("engines");
+                                                                        let (tx, rx) = mpsc::channel();
+                                                                        let entry_ref = entry;
+                                                                        std::thread::spawn(move || {
+                                                                            let _ = tx.send(stockfish_dl::download_catalog_engine(
+                                                                                entry_ref,
+                                                                                &engines_dir,
+                                                                                &hw,
+                                                                            ));
+                                                                        });
+                                                                        self.sf_dl_rx = Some(rx);
+                                                                        self.sf_dl_status = Some(format!("Downloading {}...", entry.name));
+                                                                    }
+                                                                });
+                                                            });
+                                                        });
+                                                    ui.add_space(4.0);
+                                                }
+                                            });
+                                        if let Some(s) = &self.sf_dl_status {
+                                            ui.label(RichText::new(s).small().color(ACCENT));
+                                        }
+                                    });
+                                });
+                            }
+                            2 => {
+                                ui.label(RichText::new("Board & Move Controls").strong().size(14.5).color(Color32::WHITE));
+                                ui.add_space(8.0);
+                                ui.checkbox(&mut self.hold_and_release, "Enable Hold & Release (Drag & Drop)");
+                                ui.add_space(4.0);
+                                ui.checkbox(&mut self.allow_premove, "Enable Premove (play ahead on opponent turn)");
+                                if self.allow_premove {
+                                    ui.add_space(4.0);
+                                    ui.checkbox(&mut self.allow_multipremove, "Enable Multi-Premove (queue multiple moves)");
+                                }
+                            }
+                            3 => {
+                                ui.label(RichText::new("AI Coach (Groq API)").strong().size(14.5).color(Color32::WHITE));
+                                ui.add_space(8.0);
+                                ui.horizontal(|ui| {
+                                    ui.label("API Key:");
+                                    ui.add(egui::TextEdit::singleline(&mut self.ai_cfg.api_key).password(true).desired_width(320.0));
+                                });
+                                ui.add_space(6.0);
+                                egui::ComboBox::from_id_salt("groq_model_box")
+                                    .selected_text(&self.ai_cfg.model)
+                                    .show_ui(ui, |ui| {
+                                        for &m in GROQ_MODELS {
+                                            ui.selectable_value(&mut self.ai_cfg.model, m.to_string(), m);
+                                        }
+                                    });
+                                ui.add_space(10.0);
+                                if ui.add(egui::Button::new("Save AI Settings").fill(ACCENT)).clicked() {
+                                    self.ai_cfg.save();
+                                    self.status_msg = Some("Groq AI settings saved".into());
+                                }
+                            }
+                            _ => {
+                                ui.label(RichText::new("Online & Privacy").strong().size(14.5).color(Color32::WHITE));
+                                ui.add_space(8.0);
+                                ui.label(
+                                    RichText::new("Game review and engine analysis run 100% locally on your device. Internet is only used to fetch Chess.com / Lichess games, avatars, opening books, and engine downloads.")
+                                        .size(13.5)
+                                        .color(TEXT_DIM),
+                                );
+                                ui.add_space(12.0);
+                                let status_txt = if self.online_enabled {
+                                    "Status: Internet Features ENABLED"
+                                } else {
+                                    "Status: OFFLINE MODE (Online search hidden)"
+                                };
+                                let status_col = if self.online_enabled { ACCENT } else { Color32::from_rgb(230, 185, 85) };
+                                ui.label(RichText::new(status_txt).strong().color(status_col));
+                                ui.add_space(10.0);
+                                let btn_lbl = if self.online_enabled {
+                                    "Switch to Offline Mode"
+                                } else {
+                                    "Reconnect Internet Features"
+                                };
+                                if ui
+                                    .add(
+                                        egui::Button::new(RichText::new(btn_lbl).strong().color(Color32::WHITE))
+                                            .fill(if self.online_enabled {
+                                                Color32::from_rgb(130, 68, 62)
+                                            } else {
+                                                ACCENT
+                                            })
+                                            .min_size(Vec2::new(220.0, 36.0)),
+                                    )
+                                    .clicked()
+                                {
+                                    self.online_enabled = !self.online_enabled;
+                                    InternetPref {
+                                        asked: true,
+                                        online_enabled: self.online_enabled,
+                                    }
+                                    .save();
+                                    self.status_msg = Some(if self.online_enabled {
+                                        "Internet features enabled.".into()
+                                    } else {
+                                        "Offline mode enabled.".into()
+                                    });
+                                }
+                            }
+                        }
+                    });
                 let _ = &self.data_dir;
             });
-        if !open {
+        if !open || win_resp.map(|r| clicked_outside_rect(ctx, "settings", r.response.rect)).unwrap_or(false) {
             self.show_settings = false;
         }
     }
@@ -4520,11 +5798,12 @@ fn draw_player_bar(
     review: &GameReview,
     ply: usize,
     avatars: &mut AvatarCache,
+    online_enabled: bool,
     replay_deduct: Option<(Color, f32)>,
 ) {
     ui.horizontal(|ui| {
         let name = game.player(color);
-        let try_cc = game.source == rukh::game::GameSource::ChessCom;
+        let try_cc = online_enabled && game.source == rukh::game::GameSource::ChessCom;
         if let Some(tex) = avatars.get(&name, try_cc) {
             ui.image((tex.id(), Vec2::splat(24.0)));
         } else {
@@ -4762,6 +6041,30 @@ fn setup_style(ctx: &egui::Context) {
 }
 
 #[allow(clippy::too_many_arguments)]
+fn clicked_outside_rect(ctx: &egui::Context, id: &str, rect: egui::Rect) -> bool {
+    let cur = ctx.cumulative_pass_nr();
+    let frame_id = egui::Id::new(("modal_last_frame", id));
+    let last = ctx.data_mut(|d| {
+        let prev = d.get_temp::<u64>(frame_id).unwrap_or(0);
+        d.insert_temp(frame_id, cur);
+        prev
+    });
+    // Ignore the click that opened the window on its very first frame.
+    if cur == 0 || last + 1 != cur {
+        return false;
+    }
+    if ctx.memory(|m| m.any_popup_open()) {
+        return false;
+    }
+    ctx.input(|i| {
+        i.pointer.primary_clicked()
+            && i.pointer
+                .interact_pos()
+                .map(|p| !rect.contains(p))
+                .unwrap_or(false)
+    })
+}
+
 fn draw_home_trigger_card(
     ui: &mut Ui,
     ctx: &egui::Context,

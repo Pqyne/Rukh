@@ -14,6 +14,16 @@ const FOCUS_MAGIC: &[u8] = b"RUKH_FOCUS\n";
 const FOCUS_ACK: &[u8] = b"RUKH_OK\n";
 
 fn main() -> eframe::Result<()> {
+    // Log panics to rukh_crash.log because release builds hide the console window.
+    std::panic::set_hook(Box::new(|info| {
+        let msg = format!("{info}\n");
+        let _ = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open("rukh_crash.log")
+            .and_then(|mut f| std::io::Write::write_all(&mut f, msg.as_bytes()));
+    }));
+
     let listener = match TcpListener::bind(SINGLE_INSTANCE_ADDR) {
         Ok(l) => Some(l),
         Err(_) => {

@@ -92,13 +92,15 @@ pub fn detect_sacrifice(
         .map(|r| PIECE_VALUE[role_index(r)])
         .unwrap_or(0);
 
-    // 1. Direct net sacrifice on the destination square of the moved piece.
+    // 1. Direct net piece sacrifice on the destination square of the moved piece.
+    //    Must lose at least a minor piece worth of material (net <= -250 cp),
+    //    ignoring pawn sacrifices and equal trades.
     let to = played.to();
     if let Some(piece) = board_after.piece_at(to) {
-        if piece.color == mover && piece.role != Role::King {
+        if piece.color == mover && piece.role != Role::King && piece.role != Role::Pawn {
             let see = see_square(board_after, to); // <= 0
             let net = captured_val + see;
-            if net <= -150 {
+            if net <= -200 {
                 return Some(SacrificeInfo {
                     role: piece.role,
                     value_lost: -net,
@@ -121,7 +123,7 @@ pub fn detect_sacrifice(
             .unwrap_or(0);
         let see_after = see_square(board_after, sq);
         let net = captured_val + see_after;
-        if see_after <= -250 && see_after < see_before - 100 && net <= -150 {
+        if see_after <= -280 && see_after < see_before - 150 && net <= -200 {
             if let Some(p) = board_after.piece_at(sq) {
                 return Some(SacrificeInfo {
                     role: p.role,
@@ -131,14 +133,15 @@ pub fn detect_sacrifice(
         }
     }
 
-    // 3. PV net material drop check compared to BEFORE our move.
+    // 3. Only check PV material AFTER both sides complete the tactical sequence (odd index:
+    //    after our recapture/reply), never mid-trade right after an opponent capture.
     let base_diff = material(pos_before.board(), mover) - material(pos_before.board(), mover.other());
     let mut sim = pos_after.clone();
-    for (idx, m) in after_pv.iter().take(3).enumerate() {
+    for (idx, m) in after_pv.iter().take(4).enumerate() {
         sim.play_unchecked(m);
-        if idx % 2 == 0 {
+        if idx % 2 == 1 {
             let diff = material(sim.board(), mover) - material(sim.board(), mover.other());
-            if base_diff - diff >= 150 {
+            if base_diff - diff >= 200 {
                 return Some(SacrificeInfo {
                     role: played.role(),
                     value_lost: base_diff - diff,

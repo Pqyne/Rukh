@@ -82,20 +82,24 @@ impl GameRecord {
         g.source = source;
         g.castling_mode = castling_mode;
         for (i, pm) in pgn.moves.iter().enumerate() {
-            let pos = g.positions.last().unwrap();
+            let Some(pos) = g.positions.last() else {
+                return Err("Internal error: empty game positions".into());
+            };
             let san = San::from_ascii(pm.san.as_bytes())
                 .map_err(|_| format!("Bad SAN '{}' at ply {}", pm.san, i + 1))?;
             let m = san
                 .to_move(pos)
                 .map_err(|_| format!("Illegal move '{}' at ply {}", pm.san, i + 1))?;
             g.push_move(m);
-            *g.clocks.last_mut().unwrap() = pm.clock;
+            if let Some(clk) = g.clocks.last_mut() {
+                *clk = pm.clock;
+            }
         }
         Ok(g)
     }
 
     pub fn push_move(&mut self, m: Move) {
-        let mut pos = self.positions.last().unwrap().clone();
+        let mut pos = self.positions.last().cloned().unwrap_or_default();
         let san = SanPlus::from_move_and_play_unchecked(&mut pos, &m);
         self.hashes.push(hash_position(&pos));
         self.positions.push(pos);

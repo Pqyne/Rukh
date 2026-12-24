@@ -46,6 +46,34 @@ pub const ENGINE_CATALOG: &[CatalogEngine] = &[
         out_name: "rubichess",
         description: "Stable, low-overhead engine that runs smoothly on older CPUs.",
     },
+    CatalogEngine {
+        id: "ethereal",
+        name: "Ethereal",
+        repo: "AndyGrant/Ethereal",
+        out_name: "ethereal",
+        description: "Strong open-source UCI engine with clean, accurate positional evaluation.",
+    },
+    CatalogEngine {
+        id: "weiss",
+        name: "Weiss",
+        repo: "TerjeKir/weiss",
+        out_name: "weiss",
+        description: "Compact, fast open-source UCI engine written in C.",
+    },
+    CatalogEngine {
+        id: "alexandria",
+        name: "Alexandria",
+        repo: "PGG106/Alexandria",
+        out_name: "alexandria",
+        description: "Modern open-source NNUE engine with strong tactical search.",
+    },
+    CatalogEngine {
+        id: "stormphrax",
+        name: "Stormphrax",
+        repo: "Ciekce/Stormphrax",
+        out_name: "stormphrax",
+        description: "Fast C++ open-source NNUE engine with rapid development.",
+    },
 ];
 
 pub fn engine_description(choice: &EngineChoice) -> &'static str {
@@ -115,6 +143,15 @@ fn pick_asset(assets: &[serde_json::Value], hw: &HardwareProfile) -> Option<(Str
             continue;
         }
         if !(lname.ends_with(".zip") || lname.ends_with(".exe")) {
+            continue;
+        }
+        // Reject binaries built for the wrong CPU architecture (prevents "Machine Type Mismatch").
+        let is_arm_asset = lname.contains("arm64") || lname.contains("armv8") || lname.contains("aarch64");
+        if cfg!(target_arch = "aarch64") {
+            if !is_arm_asset && !lname.contains("universal") {
+                continue;
+            }
+        } else if is_arm_asset {
             continue;
         }
         let score = if lname.contains(&format!("{os}-{want_variant}.")) {
