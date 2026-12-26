@@ -1,4 +1,4 @@
-# Rukh - Offline Chess Analyzer (Rust)
+# Rukh - Chess Analyzer in Rust
 
 ![Rukh Preview](assets/preview.png)
 
