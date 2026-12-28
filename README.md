@@ -6,7 +6,7 @@ Lightweight desktop chess analyzer built with `eframe/egui`, `shakmaty`, and `re
 
 ## Features
 
-* **Analyze instantly:** Rukh Lite, our own chess engine, was built as part of this app. It's included out of the box and works on any computer.* **Get stronger analysis:** The app checks your hardware and downloads the right version of Stockfish, a powerful chess engine, in one click.
+* **Analyze instantly:** Review With Stockfish and Rukh Engine, My own chess engine , was built as part of this app. It's included out of the box and works on any computer.* 
 * **Review your games:** See how accurate you played and how good each move was, from "Brilliant" to "Blunder". The app uses several processor threads to review faster.
 * **Import your games:** Bring them in from Lichess or Chess.com, or paste a game (PGN) or position (FEN).
 * **Customize the look:** Choose from sharp piece sets and 7 board themes.
