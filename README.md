@@ -1,18 +1,28 @@
-# Rukh - Offline Chess Analyzer (Rust)
+# Rukh - Chess Analyzer in Rust
 
 ![Rukh Preview](assets/preview.png)
 
 Lightweight desktop chess analyzer built with `eframe/egui`, `shakmaty`, and `resvg`.
 
 ## Features
-- Built-in **Rukh Lite** engine (PeSTO evaluation, PVS, transposition table, null-move, LMR, quiescence) for instant analysis on any hardware.
-- Automatic hardware detection (`AVX2` / `BMI2` / cores) and one-click download of the official **Stockfish** binary.
-- Parallel game review across multiple worker threads with move classification (`Brilliant`, `Great`, `Best`, `Excellent`, `Good`, `Inaccuracy`, `Mistake`, `Miss`, `Blunder`), accuracy %, and ACPL.
-- Import games from **Lichess** (username, URL, or ID), **Chess.com** (username), or **PGN / FEN**.
-- Large, crisp SVG piece sets downloaded from Lichess and rasterized at exact square DPI, plus 7 board themes.
-- Unique tools: **Control Heatmap**, **Opponent Threat Arrow**, **Sharpness / Only-Move (!)** detector, and **Time-Trouble** error correlation.
 
+* **Analyze instantly:** Review With Stockfish and Rukh Engine, My own chess engine , was built as part of this app. It's included out of the box and works on any computer.* 
+* **Review your games:** See how accurate you played and how good each move was, from "Brilliant" to "Blunder". The app uses several processor threads to review faster.
+* **Import your games:** Bring them in from Lichess or Chess.com, or paste a game (PGN) or position (FEN).
+* **Customize the look:** Choose from sharp piece sets and 7 board themes.
+* **Learn more from each game:**
+  * See which squares each side controls.
+  * Spot what your opponent is threatening.
+  * Find critical moments where only one move works.
+  * See whether your mistakes happen when you're low on time.
 
-## Attributions
-- Chess piece SVG sets (`cburnett`, `merida`, `california`, etc.) are fetched from [lichess-org/lila](https://github.com/lichess-org/lila) (CC BY-SA / respective piece licenses).
-- ECO opening book is fetched from [lichess-org/chess-openings](https://github.com/lichess-org/chess-openings) (CC0).
+## Privacy and Offline Use
+
+* **Your analysis stays on your device:** Game reviews and engine analysis run entirely on your computer.
+* **Internet is optional:** It's only used to import games, load player pictures, download the engine, openings and piece sets, and get AI explanations through Groq.
+* **You're in control:** You can decline internet access on first launch, or change it anytime in **Settings > Online & Privacy**.
+
+## Credits
+
+* Chess piece designs come from [Lichess](https://github.com/lichess-org/lila) (CC BY-SA or each set's own license).
+* Opening names come from the [Lichess openings database](https://github.com/lichess-org/chess-openings) (CC0).

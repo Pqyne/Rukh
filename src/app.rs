@@ -52,6 +52,94 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver};
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+struct InternetPref {
+    asked: bool,
+    online_enabled: bool,
+}
+
+impl InternetPref {
+    fn path() -> PathBuf {
+        PathBuf::from("assets/internet_pref.json")
+    }
+    fn load() -> Self {
+        std::fs::read_to_string(Self::path())
+            .ok()
+            .and_then(|s| serde_json::from_str(&s).ok())
+            .unwrap_or(Self {
+                asked: false,
+                online_enabled: false,
+            })
+    }
+    fn save(&self) {
+        if let Some(p) = Self::path().parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::write(Self::path(), json);
+        }
+    }
+}
+
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+struct StarredUsers {
+    lichess: Option<String>,
+    chesscom: Option<String>,
+}
+
+impl StarredUsers {
+    fn path() -> PathBuf {
+        PathBuf::from("assets/starred_users.json")
+    }
+    fn load() -> Self {
+        if let Ok(s) = std::fs::read_to_string(Self::path()) {
+            if let Ok(parsed) = serde_json::from_str::<Self>(&s) {
+                return parsed;
+            }
+        }
+        // Migrate legacy single-user file if present.
+        let mut out = Self::default();
+        if let Ok(raw) = std::fs::read_to_string("assets/starred_user.txt") {
+            if let Some((plat, uname)) = raw.trim().split_once(':') {
+                let u = uname.trim();
+                if !u.is_empty() {
+                    if plat.eq_ignore_ascii_case("lichess") {
+                        out.lichess = Some(u.to_string());
+                    } else if plat.eq_ignore_ascii_case("chesscom") {
+                        out.chesscom = Some(u.to_string());
+                    }
+                }
+            }
+        }
+        out
+    }
+    fn save(&self) {
+        if let Some(p) = Self::path().parent() {
+            let _ = std::fs::create_dir_all(p);
+        }
+        if let Ok(json) = serde_json::to_string_pretty(self) {
+            let _ = std::fs::write(Self::path(), json);
+        }
+    }
+    fn is_starred(&self, is_lichess: bool, user: &str) -> bool {
+        let slot = if is_lichess { &self.lichess } else { &self.chesscom };
+        slot.as_deref().map(|s| s.eq_ignore_ascii_case(user.trim())).unwrap_or(false)
+    }
+    fn toggle(&mut self, is_lichess: bool, user: &str) {
+        let clean = user.trim();
+        if clean.is_empty() {
+            return;
+        }
+        let slot = if is_lichess { &mut self.lichess } else { &mut self.chesscom };
+        if slot.as_deref().map(|s| s.eq_ignore_ascii_case(clean)).unwrap_or(false) {
+            *slot = None;
+        } else {
+            *slot = Some(clean.to_string());
+        }
+        self.save();
+    }
+}
+
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 struct RecentUsers {
     lichess: Vec<String>,
     chesscom: Vec<String>,
@@ -424,6 +512,10 @@ pub struct RukhApp {
     import_user: String,
     import_pgn: String,
     import_results: Vec<ImportedSummary>,
+    import_history: Vec<(ImportTab, String, Vec<ImportedSummary>)>,
+    import_last_query: (ImportTab, String),
+    import_limit: usize,
+    import_no_more: bool,
     import_err: Option<String>,
     import_rx: Option<Receiver<Result<Vec<ImportedSummary>, String>>>,
     pending_uris: std::sync::Arc<std::sync::Mutex<Vec<String>>>,
@@ -741,6 +833,10 @@ impl RukhApp {
             import_user: String::new(),
             import_pgn: String::new(),
             import_results: Vec::new(),
+            import_history: Vec::new(),
+            import_last_query: (ImportTab::Lichess, String::new()),
+            import_limit: 20,
+            import_no_more: false,
             import_err: None,
             import_rx: None,
             pending_uris,
@@ -1768,7 +1864,48 @@ impl RukhApp {
         self.trigger_live();
     }
 
+    fn refresh_available_engines(&mut self) {
+        let engines_dir = self.data_dir.join("engines");
+        let local = stockfish_dl::find_local_engines(&engines_dir);
+        let mut next = Vec::new();
+        for p in &local {
+            if p.file_stem()
+                .map(|s| s.to_string_lossy().to_lowercase().contains("stockfish"))
+                .unwrap_or(false)
+            {
+                next.push(EngineChoice::Uci(p.clone()));
+            }
+        }
+        next.push(EngineChoice::Pro);
+        next.push(EngineChoice::Lite);
+        for p in local {
+            let c = EngineChoice::Uci(p);
+            if !next.contains(&c) {
+                next.push(c);
+            }
+        }
+        self.available_engines = next;
+    }
+
+    fn preferred_review_engine(&self) -> EngineChoice {
+        self.available_engines
+            .iter()
+            .find(|c| {
+                matches!(c, EngineChoice::Uci(p) if p
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().to_lowercase().contains("stockfish"))
+                    .unwrap_or(false))
+            })
+            .cloned()
+            .unwrap_or_else(|| self.engine_choice.clone())
+    }
+
     fn start_review(&mut self) {
+        let eng = self.preferred_review_engine();
+        self.start_review_with(eng);
+    }
+
+    fn start_review_with(&mut self, eng: EngineChoice) {
         if self.game.is_empty() {
             self.set_toast("Load or play a game first.", true);
             return;
@@ -1785,8 +1922,9 @@ impl RukhApp {
         self.replay_playing = false;
         self.replay_next_at = None;
         self.replay_step_start = None;
+        let eng_lbl = eng.label();
         if let Some(prev_eng) = self.review_engine_label.clone() {
-            if prev_eng != self.engine_choice.label() && self.review.positions.iter().any(|p| p.is_some()) {
+            if prev_eng != eng_lbl && self.review.positions.iter().any(|p| p.is_some()) {
                 self.prev_review = Some((prev_eng, self.review.clone()));
             }
         }
@@ -1829,7 +1967,6 @@ impl RukhApp {
             limits,
             mpv,
         ));
-        let eng_lbl = self.engine_choice.label();
         self.review_status = Some(format!("Reviewing with {eng_lbl} on {} workers...", self.review_workers));
         self.review_engine_label = Some(eng_lbl.clone());
         if !self.reviewed_engines.contains(&eng_lbl) {
@@ -2363,6 +2500,23 @@ impl RukhApp {
             }
         }
 
+        // Feedback submission response.
+        if let Some(rx) = &self.feedback_rx {
+            if let Ok(res) = rx.try_recv() {
+                self.feedback_rx = None;
+                match res {
+                    Ok(()) => {
+                        self.feedback_text.clear();
+                        self.feedback_status = Some("Thank you! Feedback sent.".into());
+                    }
+                    Err(e) => {
+                        self.feedback_status = Some(format!("Failed to send: {e}"));
+                    }
+                }
+                need_repaint = true;
+            }
+        }
+
         // Stockfish download.
         if let Some(rx) = &self.sf_dl_rx {
             match rx.try_recv() {
@@ -2703,6 +2857,9 @@ impl RukhApp {
                 self.trigger_live();
             } else if !in_explore && self.ply > 0 {
                 self.goto_ply(self.ply - 1);
+            }
+            if close_explore {
+                self.explore = None;
             }
         } else if right {
             let mut in_explore = false;
@@ -6319,7 +6476,7 @@ fn draw_player_bar(
 
     ui.horizontal(|ui| {
         let name = game.player(color);
-        let try_cc = game.source == rukh::game::GameSource::ChessCom;
+        let try_cc = online_enabled && game.source == rukh::game::GameSource::ChessCom;
         if let Some(tex) = avatars.get(&name, try_cc) {
             ui.image((tex.id(), Vec2::splat(30.0)));
         } else {

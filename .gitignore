@@ -14,3 +14,7 @@ assets/starred_users.txt
 *.log
 *.zip
 *.pdb
+
+assets/ai_config.json
+assets/internet_pref.json
+rukh_crash.log
