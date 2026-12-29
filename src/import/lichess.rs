@@ -17,7 +17,7 @@ pub fn fetch_user_games(username: &str, max: usize) -> Result<Vec<ImportedSummar
     }
     let url = format!(
         "https://lichess.org/api/games/user/{user}?max={}&clocks=true&opening=true&pgnInJson=false",
-        max.clamp(1, 50)
+        max.clamp(1, 200)
     );
     let pgn = net::get_string(&url, Some("application/x-chess-pgn"))?;
     parse_pgn_games(&pgn, GameSource::Lichess)

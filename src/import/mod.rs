@@ -41,21 +41,33 @@ pub fn parse_pgn_games(text: &str, source: GameSource) -> Result<Vec<ImportedSum
 
 /// Detect whether the user pasted a Lichess URL/ID or a Chess.com URL.
 pub fn import_url_or_pgn(input: &str) -> Result<Vec<ImportedSummary>, String> {
-    let trimmed = input.trim();
+    let trimmed = input.trim().trim_start_matches('\u{feff}');
     if trimmed.is_empty() {
         return Err("Input is empty".into());
     }
-    if trimmed.contains("lichess.org/") {
-        return lichess::fetch_by_url(trimmed).map(|g| vec![g]);
-    }
-    if trimmed.contains("chess.com/") {
-        return chesscom::fetch_by_url(trimmed).map(|g| vec![g]);
-    }
-    // Check if it looks like a bare 8-char Lichess game ID.
-    if (trimmed.len() == 8 || trimmed.len() == 12)
-        && trimmed.chars().all(|c| c.is_ascii_alphanumeric())
-    {
-        return lichess::fetch_by_id(&trimmed[..8]).map(|g| vec![g]);
+    let is_single_line = !trimmed.contains('\n') && !trimmed.contains('\r');
+    if is_single_line && !trimmed.starts_with('[') {
+        if trimmed.contains("lichess.org/") {
+            if !crate::net::is_net_allowed() {
+                return Err("Internet access is disabled. Enable it in Settings -> General.".into());
+            }
+            return lichess::fetch_by_url(trimmed).map(|g| vec![g]);
+        }
+        if trimmed.contains("chess.com/") {
+            if !crate::net::is_net_allowed() {
+                return Err("Internet access is disabled. Enable it in Settings -> General.".into());
+            }
+            return chesscom::fetch_by_url(trimmed).map(|g| vec![g]);
+        }
+        // Check if it looks like a bare 8-char Lichess game ID.
+        if (trimmed.len() == 8 || trimmed.len() == 12)
+            && trimmed.chars().all(|c| c.is_ascii_alphanumeric())
+        {
+            if !crate::net::is_net_allowed() {
+                return Err("Internet access is disabled. Enable it in Settings -> General.".into());
+            }
+            return lichess::fetch_by_id(&trimmed[..8]).map(|g| vec![g]);
+        }
     }
     parse_pgn_games(trimmed, GameSource::Pgn)
 }

@@ -3,6 +3,7 @@
 use super::{parse_pgn_games, ImportedSummary};
 use crate::game::GameSource;
 use crate::net;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 fn is_valid_username(s: &str) -> bool {
     !s.is_empty()
@@ -10,12 +11,43 @@ fn is_valid_username(s: &str) -> bool {
         && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
 }
 
+fn unix_now_secs() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+}
+
+/// Convert unix timestamp (seconds) to UTC `(year, month)`.
+fn current_utc_year_month(secs: u64) -> (i64, u32) {
+    let z = (secs / 86_400) as i64 + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if m <= 2 { y + 1 } else { y };
+    (year, m as u32)
+}
+
+fn with_cache_buster(url: &str, ts: u64) -> String {
+    let sep = if url.contains('?') { '&' } else { '?' };
+    format!("{url}{sep}_={ts}")
+}
+
 pub fn fetch_user_games(username: &str, max: usize) -> Result<Vec<ImportedSummary>, String> {
     let user = username.trim().to_lowercase();
     if !is_valid_username(&user) {
         return Err("Enter a valid Chess.com username (letters, digits, _ or -).".into());
     }
-    let archives_url = format!("https://api.chess.com/pub/player/{user}/games/archives");
+    let limit = max.clamp(1, 200);
+    let ts = unix_now_secs();
+    let archives_url = with_cache_buster(
+        &format!("https://api.chess.com/pub/player/{user}/games/archives"),
+        ts,
+    );
     let raw = net::get_string(&archives_url, Some("application/json"))?;
     let v: serde_json::Value =
         serde_json::from_str(&raw).map_err(|e| format!("Bad Chess.com JSON: {e}"))?;
@@ -23,24 +55,49 @@ pub fn fetch_user_games(username: &str, max: usize) -> Result<Vec<ImportedSummar
         .get("archives")
         .and_then(|a| a.as_array())
         .ok_or("No game archives found for this user")?;
-    if archives.is_empty() {
+
+    // Build newest-first month URLs, prepending the current UTC month in case `/archives` lags.
+    let (cy, cm) = current_utc_year_month(ts);
+    let cur_month_url = format!("https://api.chess.com/pub/player/{user}/games/{cy:04}/{cm:02}");
+    let mut month_urls: Vec<String> = Vec::with_capacity(archives.len() + 1);
+    month_urls.push(cur_month_url.clone());
+    for arch in archives.iter().rev() {
+        let Some(u) = arch.as_str() else { continue };
+        if !month_urls.iter().any(|existing| existing == u) {
+            month_urls.push(u.to_string());
+        }
+    }
+    if month_urls.is_empty() {
         return Err("User has no archived games".into());
     }
 
     let mut out = Vec::new();
-    // Iterate newest month first until we collect `max` games.
-    for arch in archives.iter().rev() {
-        let Some(month_url) = arch.as_str() else { continue };
-        let body = net::get_string(month_url, Some("application/json"))?;
+    for month_url in month_urls {
+        let req_url = with_cache_buster(&month_url, ts);
+        let body = match net::get_string(&req_url, Some("application/json")) {
+            Ok(b) => b,
+            Err(_) if month_url == cur_month_url => continue,
+            Err(e) => return Err(e),
+        };
         let mv: serde_json::Value =
             serde_json::from_str(&body).map_err(|e| format!("Bad month JSON: {e}"))?;
         let Some(games) = mv.get("games").and_then(|g| g.as_array()) else { continue };
-        for g in games.iter().rev() {
+        let mut ordered: Vec<(u64, usize, &serde_json::Value)> = games
+            .iter()
+            .enumerate()
+            .map(|(i, g)| {
+                let end_time = g.get("end_time").and_then(|t| t.as_u64()).unwrap_or(0);
+                (end_time, i, g)
+            })
+            .collect();
+        ordered.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| b.1.cmp(&a.1)));
+
+        for (_, _, g) in ordered {
             let Some(pgn) = g.get("pgn").and_then(|p| p.as_str()) else { continue };
             if let Ok(mut parsed) = parse_pgn_games(pgn, GameSource::ChessCom) {
                 if let Some(item) = parsed.pop() {
                     out.push(item);
-                    if out.len() >= max.clamp(1, 50) {
+                    if out.len() >= limit {
                         return Ok(out);
                     }
                 }
