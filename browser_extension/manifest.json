@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Open in Rukh",
+  "version": "1.0.0",
+  "description": "Open Lichess and Chess.com games directly in Rukh Chess Analyzer.",
+  "permissions": ["activeTab"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Open in Rukh"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://lichess.org/*",
+        "https://www.chess.com/game/*",
+        "https://www.chess.com/analysis/*",
+        "https://chess.com/game/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}

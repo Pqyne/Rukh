@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Open in Rukh</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 12px;
+      width: 220px;
+      background: #1f1e1b;
+      color: #f0eee9;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    button {
+      width: 100%;
+      padding: 10px 12px;
+      border: none;
+      border-radius: 6px;
+      background: #4e8a3d;
+      color: #fff;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { background: #5da04a; }
+    button:disabled { background: #4b4a45; cursor: default; }
+    #status {
+      margin-top: 8px;
+      font-size: 11px;
+      color: #b8b5ad;
+      word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <button id="openBtn" type="button">Open Current Game in Rukh</button>
+  <div id="status">Supports Lichess and Chess.com game pages.</div>
+  <script src="popup.js"></script>
+</body>
+</html>
