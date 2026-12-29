@@ -45,7 +45,10 @@ impl AvatarCache {
         if key.is_empty() || key == "?" || key == "white" || key == "black" {
             return None;
         }
-        if try_chesscom && !self.requested.contains(&key) {
+        if try_chesscom && net::is_net_allowed() && !self.requested.contains(&key) {
+            if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+                return None;
+            }
             self.requested.insert(key.clone());
             let tx = self.tx.clone();
             let u = key.clone();
@@ -59,11 +62,17 @@ impl AvatarCache {
 }
 
 fn fetch_chesscom_avatar(username: &str) -> Option<ColorImage> {
+    if !net::is_net_allowed() {
+        return None;
+    }
     let url = format!("https://api.chess.com/pub/player/{username}");
-    let json = net::get_string(&url, Some("application/json")).ok()?;
+    let json = net::get_string_limited(&url, Some("application/json"), 512 * 1024).ok()?;
     let v: serde_json::Value = serde_json::from_str(&json).ok()?;
     let avatar_url = v.get("avatar")?.as_str()?;
-    let bytes = net::get_bytes(avatar_url).ok()?;
+    if !avatar_url.starts_with("https://") {
+        return None;
+    }
+    let bytes = net::get_bytes_limited(avatar_url, 2 * 1024 * 1024).ok()?;
     let dyn_img = image::load_from_memory(&bytes).ok()?;
     let rgba = dyn_img.resize_exact(64, 64, image::imageops::FilterType::Triangle).to_rgba8();
     Some(ColorImage::from_rgba_unmultiplied([64, 64], rgba.as_raw()))

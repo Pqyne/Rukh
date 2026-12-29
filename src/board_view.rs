@@ -6,6 +6,7 @@
 //! - Move classification badge in the corner of the destination square
 //! - Vertical evaluation bar with smooth score mapping
 
+use crate::accessibility::{self, ColorblindMode};
 use crate::badges::BadgeAtlas;
 use crate::engine::Score;
 use crate::game::move_squares;
@@ -52,6 +53,7 @@ impl BoardState {
 pub enum BoardAction {
     Move(Move),
     Premove(Square, Square),
+    CancelPremoves,
 }
 
 pub struct BoardInput<'a> {
@@ -61,7 +63,9 @@ pub struct BoardInput<'a> {
     pub last_move: Option<(Square, Square)>,
     pub badge: Option<(Square, MoveClass)>,
     pub best_arrow: Option<(Square, Square)>,
+    pub compare_arrow: Option<(Square, Square)>,
     pub threat_arrow: Option<(Square, Square)>,
+    pub extra_arrows: Vec<Arrow>,
     pub show_heatmap: bool,
     pub show_hanging: bool,
     pub interactive: bool,
@@ -69,6 +73,7 @@ pub struct BoardInput<'a> {
     pub allow_premove: bool,
     pub allow_drag: bool,
     pub premoves: &'a [(Square, Square)],
+    pub colorblind: ColorblindMode,
 }
 
 /// Draw the vertical evaluation bar.
@@ -93,21 +98,25 @@ pub fn draw_eval_bar(ui: &mut Ui, width: f32, height: f32, score: Option<Score>,
     let top_frac = if flipped { white_frac } else { 1.0 - white_frac };
 
     let split_y = rect.top() + rect.height() * top_frac;
-    p.rect_filled(Rect::from_min_max(rect.min, Pos2::new(rect.right(), split_y)), 2.0, top_col);
-    p.rect_filled(Rect::from_min_max(Pos2::new(rect.left(), split_y), rect.max), 2.0, bot_col);
-    p.rect_stroke(rect, 2.0, Stroke::new(1.0_f32, Color32::from_gray(70)), egui::StrokeKind::Inside);
+    let r_rad = CornerRadius::same(4);
+    let top_rad = CornerRadius { nw: 4, ne: 4, sw: 0, se: 0 };
+    let bot_rad = CornerRadius { nw: 0, ne: 0, sw: 4, se: 4 };
+    p.rect_filled(Rect::from_min_max(rect.min, Pos2::new(rect.right(), split_y)), top_rad, top_col);
+    p.rect_filled(Rect::from_min_max(Pos2::new(rect.left(), split_y), rect.max), bot_rad, bot_col);
+    p.rect_stroke(rect, r_rad, Stroke::new(1.0_f32, Color32::from_gray(70)), egui::StrokeKind::Inside);
 
     if let Some(s) = score {
         let label = s.display();
         let white_winning = s.to_cp() >= 0;
         let put_bottom = white_winning ^ flipped;
-        let y = if put_bottom { rect.bottom() - 10.0 } else { rect.top() + 10.0 };
+        let y = if put_bottom { rect.bottom() - 11.0 } else { rect.top() + 11.0 };
         let fg = if put_bottom ^ flipped { black_col } else { white_col };
+        let font_sz = (width * 0.38).clamp(8.5, 10.5);
         p.text(
             Pos2::new(rect.center().x, y),
             Align2::CENTER_CENTER,
             label,
-            FontId::proportional(10.0),
+            FontId::proportional(font_sz),
             fg,
         );
     }
@@ -159,6 +168,36 @@ pub fn draw_board(
     let check_king = if inp.pos.is_check() { board.king_of(inp.pos.turn()) } else { None };
     let legal = inp.pos.legal_moves();
 
+    let eff_theme = accessibility::adjust_board_theme(inp.theme, inp.colorblind);
+    let (best_col, cmp_col, threat_col) = accessibility::arrow_colors(inp.colorblind);
+    let (hm_w, hm_b) = accessibility::heatmap_colors(inp.colorblind);
+
+    // Pre-compute badge animation timing so a Brilliant move can tint its destination square underneath the piece.
+    let badge_timing: Option<(Square, MoveClass, f32)> = if let Some((sq, class)) = inp.badge {
+        let now = ui.input(|i| i.time);
+        let start_time = match state.badge_anim {
+            Some((prev_sq, prev_class, t))
+                if prev_sq == sq
+                    && !(prev_class != MoveClass::Brilliant && class == MoveClass::Brilliant) =>
+            {
+                state.badge_anim = Some((sq, class, t));
+                t
+            }
+            _ => {
+                state.badge_anim = Some((sq, class, now));
+                now
+            }
+        };
+        let elapsed = (now - start_time).max(0.0) as f32;
+        if elapsed < 0.85 {
+            ui.ctx().request_repaint();
+        }
+        Some((sq, class, elapsed))
+    } else {
+        state.badge_anim = None;
+        None
+    };
+
     // 1. Squares, last move, check, heatmap, user marks.
     for idx in 0..64u32 {
         let sq = Square::new(idx);
@@ -166,12 +205,18 @@ pub fn draw_board(
         let light = sq.is_light();
         let is_last = inp.last_move.map(|(a, b)| a == sq || b == sq).unwrap_or(false);
         let base = match (light, is_last) {
-            (true, false) => inp.theme.light,
-            (false, false) => inp.theme.dark,
-            (true, true) => inp.theme.last_move_light,
-            (false, true) => inp.theme.last_move_dark,
+            (true, false) => eff_theme.light,
+            (false, false) => eff_theme.dark,
+            (true, true) => eff_theme.last_move_light,
+            (false, true) => eff_theme.last_move_dark,
         };
         painter.rect_filled(r, 0.0, base);
+
+        if let Some((bsq, MoveClass::Brilliant, belapsed)) = badge_timing {
+            if bsq == sq {
+                draw_brilliant_square_fill(&painter, r, belapsed, inp.colorblind);
+            }
+        }
 
         if inp.show_heatmap {
             let w_att = board.attacks_to(sq, Color::White, occ).count() as i32;
@@ -180,9 +225,9 @@ pub fn draw_board(
             if diff != 0 {
                 let alpha = (diff.abs() * 34).min(120) as u8;
                 let col = if diff > 0 {
-                    Color32::from_rgba_unmultiplied(60, 175, 225, alpha)
+                    Color32::from_rgba_unmultiplied(hm_w.0, hm_w.1, hm_w.2, alpha)
                 } else {
-                    Color32::from_rgba_unmultiplied(230, 75, 65, alpha)
+                    Color32::from_rgba_unmultiplied(hm_b.0, hm_b.1, hm_b.2, alpha)
                 };
                 painter.rect_filled(r, 0.0, col);
             }
@@ -229,7 +274,7 @@ pub fn draw_board(
     for i in 0..8u32 {
         let rank_sq = Square::from_coords(File::new(if inp.flipped { 7 } else { 0 }), Rank::new(i));
         let r = sq_rect(rank_sq);
-        let col = if rank_sq.is_light() { inp.theme.coord_on_light } else { inp.theme.coord_on_dark };
+        let col = if rank_sq.is_light() { eff_theme.coord_on_light } else { eff_theme.coord_on_dark };
         painter.text(
             r.left_top() + Vec2::new(3.0, 2.0),
             Align2::LEFT_TOP,
@@ -240,7 +285,7 @@ pub fn draw_board(
 
         let file_sq = Square::from_coords(File::new(i), Rank::new(if inp.flipped { 7 } else { 0 }));
         let r = sq_rect(file_sq);
-        let col = if file_sq.is_light() { inp.theme.coord_on_light } else { inp.theme.coord_on_dark };
+        let col = if file_sq.is_light() { eff_theme.coord_on_light } else { eff_theme.coord_on_dark };
         painter.text(
             r.right_bottom() - Vec2::new(3.0, 2.0),
             Align2::RIGHT_BOTTOM,
@@ -285,34 +330,26 @@ pub fn draw_board(
         }
     }
 
-    // 5. Arrows: threat (red), best move (green), user arrows (amber).
+    // 5. Arrows: extra/secondary PV arrows, threat, compare engine, best move, user arrows.
+    for arr in &inp.extra_arrows {
+        draw_arrow(&painter, sq_rect(arr.from).center(), sq_rect(arr.to).center(), sq_size, arr.color);
+    }
     if let Some((a, b)) = inp.threat_arrow {
-        draw_arrow(&painter, sq_rect(a).center(), sq_rect(b).center(), sq_size, Color32::from_rgba_unmultiplied(220, 60, 55, 195));
+        draw_arrow(&painter, sq_rect(a).center(), sq_rect(b).center(), sq_size, threat_col);
+    }
+    if let Some((a, b)) = inp.compare_arrow {
+        draw_arrow(&painter, sq_rect(a).center(), sq_rect(b).center(), sq_size, cmp_col);
     }
     if let Some((a, b)) = inp.best_arrow {
-        draw_arrow(&painter, sq_rect(a).center(), sq_rect(b).center(), sq_size, Color32::from_rgba_unmultiplied(70, 175, 90, 210));
+        draw_arrow(&painter, sq_rect(a).center(), sq_rect(b).center(), sq_size, best_col);
     }
     for arr in &state.user_arrows {
         draw_arrow(&painter, sq_rect(arr.from).center(), sq_rect(arr.to).center(), sq_size, arr.color);
     }
 
-    // 6. Move classification badge: animated pop-in on the square, then morphs into a slim side ribbon.
-    if let Some((sq, class)) = inp.badge {
-        let now = ui.input(|i| i.time);
-        let start_time = match state.badge_anim {
-            Some((prev_sq, prev_class, t)) if prev_sq == sq && prev_class == class => t,
-            _ => {
-                state.badge_anim = Some((sq, class, now));
-                now
-            }
-        };
-        let elapsed = (now - start_time).max(0.0) as f32;
-        if elapsed < 0.85 {
-            ui.ctx().request_repaint();
-        }
-        draw_animated_badge(&painter, sq_rect(sq), sq_size, class, elapsed, badges);
-    } else {
-        state.badge_anim = None;
+    // 6. Move classification badge: single smooth pop-in per move square (no replay/flicker when class updates).
+    if let Some((sq, class, elapsed)) = badge_timing {
+        draw_animated_badge(&painter, sq_rect(sq), sq_size, class, elapsed, badges, inp.colorblind);
     }
 
     // 7. Dragged piece follows pointer.
@@ -358,6 +395,16 @@ pub fn draw_board(
             state.selected = None;
             return played_move.map(BoardAction::Move);
         }
+        let cancel_promo = ui.ctx().input(|i| {
+            i.key_pressed(egui::Key::Escape)
+                || i.pointer.secondary_clicked()
+                || (i.pointer.primary_clicked()
+                    && i.pointer.interact_pos().is_some_and(|p| !picker_rect.contains(p)))
+        });
+        if cancel_promo {
+            state.pending_promotion = None;
+            state.selected = None;
+        }
         return None;
     }
 
@@ -372,6 +419,9 @@ pub fn draw_board(
             || !inp.premoves.is_empty()
         {
             state.reset_selection();
+            if !inp.premoves.is_empty() {
+                return Some(BoardAction::CancelPremoves);
+            }
         } else if let Some(sq) = resp.interact_pointer_pos().and_then(pos_to_sq) {
             if let Some(idx) = state.user_marks.iter().position(|s| *s == sq) {
                 state.user_marks.remove(idx);
@@ -588,18 +638,52 @@ fn ease_out_back(t: f32) -> f32 {
     1.0 + c3 * x * x * x + c1 * x * x
 }
 
-fn draw_animated_badge(
+/// Draws an animated Brilliant-color tint on the destination square underneath the piece.
+pub fn draw_brilliant_square_fill(
+    painter: &Painter,
+    sq_rect: Rect,
+    elapsed: f32,
+    colorblind: ColorblindMode,
+) {
+    let col = accessibility::class_color(MoveClass::Brilliant, colorblind);
+    let fade_in = (elapsed / 0.22).clamp(0.0, 1.0);
+    let smooth_in = fade_in * fade_in * (3.0 - 2.0 * fade_in);
+    let pulse = if elapsed < 0.55 {
+        let p = (elapsed / 0.55).clamp(0.0, 1.0);
+        (p * std::f32::consts::PI).sin()
+    } else {
+        0.0
+    };
+    let alpha = ((smooth_in * 145.0) + (pulse * 75.0)).clamp(0.0, 220.0) as u8;
+    painter.rect_filled(
+        sq_rect,
+        0.0,
+        Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), alpha),
+    );
+    if elapsed < 0.38 {
+        let ft = (1.0 - elapsed / 0.38).clamp(0.0, 1.0);
+        let fa = (ft * ft * 95.0) as u8;
+        painter.rect_filled(
+            sq_rect,
+            0.0,
+            Color32::from_rgba_unmultiplied(190, 250, 255, fa),
+        );
+    }
+}
+
+pub fn draw_animated_badge(
     painter: &Painter,
     sq_rect: Rect,
     sq_size: f32,
     class: MoveClass,
     elapsed: f32,
     badges: &BadgeAtlas,
+    colorblind: ColorblindMode,
 ) {
-    let col = if class == MoveClass::Book {
+    let col = if class == MoveClass::Book && colorblind == ColorblindMode::None {
         Color32::from_rgb(46, 125, 210)
     } else {
-        class.color()
+        accessibility::class_color(class, colorblind)
     };
 
     let big_size = (sq_size * 0.56).clamp(24.0, 48.0);
@@ -620,6 +704,23 @@ fn draw_animated_badge(
             Stroke::new(2.5_f32, Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), ring_alpha)),
             egui::StrokeKind::Inside,
         );
+        if class == MoveClass::Brilliant {
+            let shine_t = (elapsed / 0.30).clamp(0.0, 1.0);
+            let flash = (1.0 - shine_t) * (1.0 - shine_t);
+            let glow_a = (flash * 125.0).clamp(0.0, 125.0) as u8;
+            painter.circle_filled(
+                start_c,
+                big_size * (0.55 + 0.55 * shine_t),
+                Color32::from_rgba_unmultiplied(120, 240, 255, glow_a),
+            );
+            let ring_r = big_size * (0.48 + 0.46 * shine_t);
+            let ring_a = (flash * 210.0).clamp(0.0, 210.0) as u8;
+            painter.circle_stroke(
+                start_c,
+                ring_r,
+                Stroke::new(2.2_f32, Color32::from_rgba_unmultiplied(235, 255, 255, ring_a)),
+            );
+        }
         (start_c, (big_size * scale).max(6.0))
     } else {
         let morph = ((elapsed - 0.42) / 0.28).clamp(0.0, 1.0);

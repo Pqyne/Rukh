@@ -50,10 +50,15 @@ impl From<Piece> for PieceKey {
     }
 }
 
+enum PieceAsset {
+    Svg(Vec<u8>),
+    Png(Vec<u8>),
+}
+
 pub struct PieceAtlas {
     pub current_set: String,
     assets_dir: PathBuf,
-    svgs: HashMap<PieceKey, Vec<u8>>,
+    svgs: HashMap<PieceKey, PieceAsset>,
     textures: HashMap<PieceKey, TextureHandle>,
     rendered_px: u32,
     pending: Option<(String, Receiver<Result<HashMap<PieceKey, Vec<u8>>, String>>)>,
@@ -75,32 +80,42 @@ impl PieceAtlas {
         atlas
     }
 
+    pub fn all_piece_sets(&self, plugin_sets: &[String]) -> Vec<String> {
+        let mut out: Vec<String> = PIECE_SETS.iter().map(|s| s.to_string()).collect();
+        for p in plugin_sets {
+            if !out.iter().any(|x| x == p) {
+                out.push(p.clone());
+            }
+        }
+        out
+    }
+
     pub fn load_or_fetch(&mut self, set: &str) {
         self.current_set = set.to_string();
         self.textures.clear();
         self.rendered_px = 0;
 
-        let dir = self.assets_dir.join("pieces").join(set);
-        let mut local = HashMap::new();
-        let mut complete = true;
-        for (c, r, code) in PIECE_CODES {
-            let p = dir.join(format!("{code}.svg"));
-            match std::fs::read(&p) {
-                Ok(bytes) if !bytes.is_empty() => {
-                    local.insert(PieceKey { color: c, role: r }, bytes);
-                }
-                _ => {
-                    complete = false;
-                    break;
-                }
-            }
-        }
-        if complete {
+        // 1. Check local plugin directory (plugins/pieces/<set>/) supporting SVG or PNG.
+        let plugin_dir = crate::plugins::plugins_root().join("pieces").join(set);
+        if let Some(local) = load_local_piece_dir(&plugin_dir) {
             self.svgs = local;
             self.status = None;
             return;
         }
 
+        // 2. Check cached assets/pieces/<set>/.
+        let dir = self.assets_dir.join("pieces").join(set);
+        if let Some(local) = load_local_piece_dir(&dir) {
+            self.svgs = local;
+            self.status = None;
+            return;
+        }
+
+        if !crate::net::is_net_allowed() {
+            self.svgs.clear();
+            self.status = Some(format!("Pieces '{set}' not cached locally (internet disabled)."));
+            return;
+        }
         self.svgs.clear();
         self.status = Some(format!("Downloading '{set}' pieces..."));
         let set_name = set.to_string();
@@ -118,7 +133,10 @@ impl PieceAtlas {
                 match res {
                     Ok(map) => {
                         if set_name == &self.current_set {
-                            self.svgs = map;
+                            self.svgs = map
+                                .into_iter()
+                                .map(|(k, v)| (k, PieceAsset::Svg(v)))
+                                .collect();
                             self.textures.clear();
                             self.rendered_px = 0;
                             self.status = None;
@@ -146,8 +164,12 @@ impl PieceAtlas {
         }
         self.textures.clear();
         let opt = resvg::usvg::Options::default();
-        for (key, bytes) in &self.svgs {
-            if let Some(img) = rasterize_svg(bytes, px, &opt) {
+        for (key, asset) in &self.svgs {
+            let img_opt = match asset {
+                PieceAsset::Svg(bytes) => rasterize_svg(bytes, px, &opt),
+                PieceAsset::Png(bytes) => decode_png_resized(bytes, px),
+            };
+            if let Some(img) = img_opt {
                 let handle = ctx.load_texture(
                     format!("piece-{}-{:?}-{:?}-{px}", self.current_set, key.color, key.role),
                     img,
@@ -162,6 +184,41 @@ impl PieceAtlas {
     pub fn texture(&self, piece: Piece) -> Option<&TextureHandle> {
         self.textures.get(&PieceKey::from(piece))
     }
+}
+
+fn load_local_piece_dir(dir: &Path) -> Option<HashMap<PieceKey, PieceAsset>> {
+    if !dir.exists() {
+        return None;
+    }
+    let mut local = HashMap::new();
+    for (c, r, code) in PIECE_CODES {
+        let svg = dir.join(format!("{code}.svg"));
+        if let Ok(bytes) = std::fs::read(&svg) {
+            if !bytes.is_empty() {
+                local.insert(PieceKey { color: c, role: r }, PieceAsset::Svg(bytes));
+                continue;
+            }
+        }
+        let png = dir.join(format!("{code}.png"));
+        if let Ok(bytes) = std::fs::read(&png) {
+            if !bytes.is_empty() {
+                local.insert(PieceKey { color: c, role: r }, PieceAsset::Png(bytes));
+                continue;
+            }
+        }
+        return None;
+    }
+    Some(local)
+}
+
+fn decode_png_resized(bytes: &[u8], px: u32) -> Option<ColorImage> {
+    let img = image::load_from_memory(bytes).ok()?;
+    let resized = img.resize_exact(px, px, image::imageops::FilterType::Lanczos3);
+    let rgba = resized.to_rgba8();
+    Some(ColorImage::from_rgba_unmultiplied(
+        [px as usize, px as usize],
+        rgba.as_raw(),
+    ))
 }
 
 fn download_set(dir: &Path, set: &str) -> Result<HashMap<PieceKey, Vec<u8>>, String> {

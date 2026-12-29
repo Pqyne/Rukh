@@ -26,11 +26,11 @@ impl PgnGame {
 /// Parse "[%clk 0:03:12.5]" style clock tags inside a comment.
 pub fn parse_clock(comment: &str) -> Option<f32> {
     let idx = comment.find("%clk")?;
-    let rest = comment[idx + 4..].trim_start();
+    let rest = comment.get(idx + 4..)?.trim_start();
     let end = rest
         .find(|c: char| !(c.is_ascii_digit() || c == ':' || c == '.'))
         .unwrap_or(rest.len());
-    let t = &rest[..end];
+    let t = rest.get(..end)?;
     let mut total = 0f32;
     for part in t.split(':') {
         let v: f32 = part.parse().ok()?;
@@ -48,6 +48,7 @@ pub fn parse_pgn(text: &str) -> Vec<PgnGame> {
     let mut games = Vec::new();
     let mut cur = PgnGame::default();
     let mut in_moves = false;
+    let text = text.trim_start_matches('\u{feff}');
     let chars: Vec<char> = text.chars().collect();
     let mut i = 0;
     let n = chars.len();
@@ -151,11 +152,17 @@ pub fn parse_pgn(text: &str) -> Vec<PgnGame> {
                 if t.is_empty() || t.chars().all(|c| c.is_ascii_digit()) {
                     continue;
                 }
-                let san: String = t
-                    .trim_end_matches(['!', '?', '+', '#'])
-                    .replace('0', "O")
-                    .to_string();
-                let san = if san.starts_with('O') { san } else { t.trim_end_matches(['!', '?', '+', '#']).to_string() };
+                let cleaned = t.trim_end_matches(['!', '?', '+', '#']);
+                if cleaned.eq_ignore_ascii_case("e.p.") || cleaned.eq_ignore_ascii_case("ep") {
+                    continue;
+                }
+                let san: String = if cleaned.eq_ignore_ascii_case("o-o-o") || cleaned == "0-0-0" {
+                    "O-O-O".to_string()
+                } else if cleaned.eq_ignore_ascii_case("o-o") || cleaned == "0-0" {
+                    "O-O".to_string()
+                } else {
+                    cleaned.to_string()
+                };
                 if san == "--" || san.is_empty() {
                     continue;
                 }

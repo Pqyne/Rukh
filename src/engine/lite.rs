@@ -621,7 +621,22 @@ impl Analyzer for LiteEngine {
         stop: &AtomicBool,
         on_info: &mut dyn FnMut(&SearchInfo),
     ) -> Result<Vec<PvLine>, String> {
-        Ok(self.search(pos, history, limits, multipv, stop, on_info))
+        let mut lines = self.search(pos, history, limits, multipv, stop, on_info);
+        if history.len() >= 2
+            && lines
+                .first()
+                .and_then(|l| l.pv.first())
+                .is_some_and(|m| super::would_cause_threefold(pos, history, m))
+        {
+            let legal_len = pos.legal_moves().len();
+            if legal_len > multipv {
+                let expanded = self.search(pos, history, limits, legal_len.min(6), stop, on_info);
+                lines = super::filter_threefold_lines(pos, history, expanded);
+            } else {
+                lines = super::filter_threefold_lines(pos, history, lines);
+            }
+        }
+        Ok(lines)
     }
 }
 

@@ -1,6 +1,6 @@
 //! Board color themes and classification colors.
 
-use eframe::egui::Color32;
+use eframe::egui::{Color32, CornerRadius, Frame, Margin, Stroke};
 
 #[derive(Debug, Clone, Copy)]
 pub struct BoardTheme {
@@ -91,7 +91,118 @@ pub fn theme_by_name(name: &str) -> BoardTheme {
         .unwrap_or(THEMES[0])
 }
 
+pub fn theme_by_name_with_plugins(
+    name: &str,
+    customs: &[crate::plugins::CustomBoardTheme],
+) -> BoardTheme {
+    if let Some(t) = THEMES.iter().copied().find(|t| t.name == name) {
+        return t;
+    }
+    if let Some(c) = customs.iter().find(|c| c.name == name) {
+        let name_static: &'static str = "Custom";
+        return BoardTheme {
+            name: name_static,
+            light: rgb(c.light[0], c.light[1], c.light[2]),
+            dark: rgb(c.dark[0], c.dark[1], c.dark[2]),
+            last_move_light: rgb(c.last_move_light[0], c.last_move_light[1], c.last_move_light[2]),
+            last_move_dark: rgb(c.last_move_dark[0], c.last_move_dark[1], c.last_move_dark[2]),
+            coord_on_light: rgb(c.coord_on_light[0], c.coord_on_light[1], c.coord_on_light[2]),
+            coord_on_dark: rgb(c.coord_on_dark[0], c.coord_on_dark[1], c.coord_on_dark[2]),
+        };
+    }
+    THEMES[0]
+}
+
+// ---------------------------------------------------------------------------
+// Centralized Desktop Design System (8pt Grid + Semantic Tokens)
+// ---------------------------------------------------------------------------
+
+// Color tokens (WCAG-friendly dark palette)
 pub const ACCENT: Color32 = rgb(129, 182, 76);
-pub const PANEL_BG: Color32 = rgb(38, 36, 33);
-pub const PANEL_BG_DARK: Color32 = rgb(30, 29, 27);
-pub const TEXT_DIM: Color32 = rgb(160, 160, 155);
+pub const COLOR_INFO: Color32 = rgb(66, 128, 198);
+pub const COLOR_TEAL: Color32 = rgb(70, 145, 165);
+pub const COLOR_WARN: Color32 = rgb(235, 185, 72);
+pub const COLOR_DANGER: Color32 = rgb(208, 68, 62);
+
+pub const SURFACE_BG: Color32 = rgb(24, 23, 21);
+pub const SIDEBAR_BG: Color32 = rgb(19, 18, 16);
+pub const PANEL_BG: Color32 = rgb(36, 34, 31);
+pub const PANEL_BG_DARK: Color32 = rgb(28, 27, 25);
+
+pub const BORDER_SUBTLE: Color32 = rgb(48, 46, 42);
+pub const BORDER_STRONG: Color32 = rgb(74, 72, 66);
+
+pub const TEXT_PRIMARY: Color32 = rgb(236, 236, 232);
+pub const TEXT_DIM: Color32 = rgb(164, 164, 158);
+pub const CARD_HOVER: Color32 = rgb(44, 42, 38);
+pub const STARRED_BG: Color32 = rgb(44, 42, 36);
+pub const DISABLED_BG: Color32 = rgb(34, 33, 30);
+pub const DISABLED_FG: Color32 = rgb(118, 118, 112);
+pub const BACKDROP_DIM: Color32 = Color32::from_rgba_premultiplied(6, 6, 5, 145);
+
+// 8pt/4pt spacing scale
+pub const SPACE_XS: f32 = 4.0;
+pub const SPACE_SM: f32 = 8.0;
+pub const SPACE_MD: f32 = 12.0;
+pub const SPACE_LG: f32 = 16.0;
+pub const SPACE_XL: f32 = 24.0;
+pub const SPACE_2XL: f32 = 32.0;
+
+// Corner radii (4px grid)
+pub const RADIUS_SM: u8 = 4;
+pub const RADIUS_MD: u8 = 8;
+pub const RADIUS_LG: u8 = 12;
+
+// Control heights (4px/8px grid)
+pub const BTN_SM: f32 = 28.0;
+pub const BTN_MD: f32 = 32.0;
+pub const BTN_LG: f32 = 48.0;
+
+// Typography scale
+pub const FONT_TITLE: f32 = 22.0;
+pub const FONT_SECTION: f32 = 15.0;
+pub const FONT_BODY: f32 = 13.5;
+pub const FONT_SMALL: f32 = 12.0;
+
+/// Standard page container matching the 16px outer margin grid.
+pub fn page_frame() -> Frame {
+    Frame::new()
+        .fill(SURFACE_BG)
+        .inner_margin(Margin::same(SPACE_LG as i8))
+}
+
+/// Standard elevated card container matching the 8pt design system.
+pub fn card_frame() -> Frame {
+    Frame::new()
+        .fill(PANEL_BG)
+        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+        .corner_radius(CornerRadius::same(RADIUS_MD))
+        .inner_margin(Margin::same(SPACE_LG as i8))
+}
+
+/// Recessed sub-card container for nested groups or rows.
+pub fn sub_card_frame() -> Frame {
+    Frame::new()
+        .fill(PANEL_BG_DARK)
+        .stroke(Stroke::new(1.0_f32, BORDER_SUBTLE))
+        .corner_radius(CornerRadius::same(RADIUS_MD))
+        .inner_margin(Margin::symmetric(SPACE_MD as i8, SPACE_SM as i8))
+}
+
+/// Paints a translucent backdrop behind open modal windows.
+pub fn draw_backdrop_dim(_ctx: &eframe::egui::Context) {
+    // Intentionally kept behind modals; layer_painter(Order::Middle) overlaps egui::Window in egui 0.31.
+}
+
+/// Draws a subtle loading skeleton bar for async network/import states.
+pub fn skeleton_bar(ui: &mut eframe::egui::Ui, width: f32, height: f32) {
+    let (rect, _) = ui.allocate_exact_size(
+        eframe::egui::Vec2::new(width.max(24.0), height.max(6.0)),
+        eframe::egui::Sense::hover(),
+    );
+    ui.painter().rect_filled(
+        rect,
+        CornerRadius::same(RADIUS_SM),
+        rgb(48, 46, 42),
+    );
+}

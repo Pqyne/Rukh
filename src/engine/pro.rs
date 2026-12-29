@@ -482,7 +482,7 @@ fn eval_fast(b: &FastBoard, pawn_tt: &mut [PawnTtEntry]) -> i32 {
                 } else if role == 4 {
                     let atk = attacks::queen_attacks(Square::new(s as u32), occ).0;
                     let mob = (atk & !ours).count_ones() as i32;
-                    mg[color] += (mob - 14) * 1;
+                    mg[color] += mob - 14;
                     eg[color] += (mob - 14) * 2;
                     if (atk & opp_zone) != 0 {
                         atk_count[color] += 1;
@@ -754,12 +754,12 @@ impl Worker {
             -INF
         };
 
-        let mut moves = [FastMove::default(); 256];
+        let mut moves = [FastMove::default(); 320];
         let len = b.gen_moves(&mut moves, !in_check);
         if len == 0 {
             return if in_check { -MATE + ply as i32 } else { alpha };
         }
-        let mut scores = [0i32; 256];
+        let mut scores = [0i32; 320];
         for i in 0..len {
             scores[i] = self.order_score(b, moves[i], 0, 0, 0, 0, MAX_PLY);
         }
@@ -770,7 +770,7 @@ impl Worker {
             pick_best(&mut moves[..len], &mut scores[..len], i);
             let m = moves[i];
             // Delta pruning for hopeless captures in qsearch
-            if !in_check && m.promo() == 0 && m.is_capture() {
+            if !in_check && !m.is_promo() && m.is_capture() {
                 let vic_i = if m.cap() < EMPTY { piece_role(m.cap()) as usize } else { 0 };
                 let cap_val = MG_VALUE[vic_i];
                 if stand_pat + cap_val + 200 < alpha {
@@ -892,13 +892,16 @@ impl Worker {
             if allow_null && depth >= 3 && static_eval >= beta && non_pawn != 0 {
                 let r = 3 + depth / 4 + i32::from(!improving);
                 let u = b.make_null_move();
-                if self.hash_len < 1024 {
+                let pushed = if self.hash_len < 1024 {
                     self.hashes[self.hash_len] = key;
                     self.hash_len += 1;
-                }
+                    true
+                } else {
+                    false
+                };
                 self.prev_moves[ply] = 0;
                 let score = -self.negamax(b, depth - r, -beta, -beta + 1, ply + 1, false, stop);
-                if self.hash_len > 0 {
+                if pushed && self.hash_len > 0 {
                     self.hash_len -= 1;
                 }
                 b.unmake_null_move(u);
@@ -921,7 +924,7 @@ impl Worker {
             }
         }
 
-        let mut moves = [FastMove::default(); 256];
+        let mut moves = [FastMove::default(); 320];
         let len = b.gen_moves(&mut moves, false);
         let prev1 = if ply >= 1 { self.prev_moves[ply - 1] } else { 0 };
         let prev2 = if ply >= 2 { self.prev_moves[ply - 2] } else { 0 };
@@ -930,7 +933,7 @@ impl Worker {
         let p2_to = ((prev2 >> 6) & 63) as usize;
         let cm = if prev1 != 0 { self.countermoves[p1_from][p1_to] } else { 0 };
 
-        let mut scores = [0i32; 256];
+        let mut scores = [0i32; 320];
         for i in 0..len {
             scores[i] = self.order_score(b, moves[i], tt_move, cm, p1_to, p2_to, ply);
         }
@@ -943,10 +946,13 @@ impl Worker {
         let mut quiets_len = 0usize;
         let mut searched = 0usize;
 
-        if self.hash_len < 1024 {
+        let pushed = if self.hash_len < 1024 {
             self.hashes[self.hash_len] = key;
             self.hash_len += 1;
-        }
+            true
+        } else {
+            false
+        };
 
         for i in 0..len {
             pick_best(&mut moves[..len], &mut scores[..len], i);
@@ -1021,7 +1027,9 @@ impl Worker {
             b.unmake_move(m, undo);
             searched += 1;
             if self.stopped {
-                self.hash_len -= 1;
+                if pushed && self.hash_len > 0 {
+                    self.hash_len -= 1;
+                }
                 return 0;
             }
 
@@ -1065,7 +1073,9 @@ impl Worker {
                 }
             }
         }
-        self.hash_len -= 1;
+        if pushed && self.hash_len > 0 {
+            self.hash_len -= 1;
+        }
 
         if searched == 0 {
             return if in_check { -MATE + ply as i32 } else { 0 };
@@ -1107,12 +1117,12 @@ impl Worker {
         self.pv_len[0] = 0;
         let key = b.hash;
         let tt_move = self.tt.probe(key).map(|e| e.0).unwrap_or(0);
-        let mut moves = [FastMove::default(); 256];
+        let mut moves = [FastMove::default(); 320];
         let len = b.gen_moves(&mut moves, false);
         if len == 0 {
             return None;
         }
-        let mut scores = [0i32; 256];
+        let mut scores = [0i32; 320];
         for i in 0..len {
             let m = moves[i];
             let code = m.code16();
@@ -1129,10 +1139,13 @@ impl Worker {
 
         let mut best: Option<(i32, Vec<FastMove>)> = None;
         let mut searched = 0usize;
-        if self.hash_len < 1024 {
+        let pushed_root = if self.hash_len < 1024 {
             self.hashes[self.hash_len] = key;
             self.hash_len += 1;
-        }
+            true
+        } else {
+            false
+        };
 
         for i in 0..len {
             pick_best(&mut moves[..len], &mut scores[..len], i);
@@ -1169,7 +1182,9 @@ impl Worker {
                 beta = INF;
             }
         }
-        self.hash_len -= 1;
+        if pushed_root && self.hash_len > 0 {
+            self.hash_len -= 1;
+        }
         if let Some((s, line)) = &best {
             if !self.stopped && exclude.is_empty() {
                 self.tt.store(key, line[0].code16(), *s, depth, EXACT);
@@ -1405,6 +1420,7 @@ impl Analyzer for ProEngine {
                 pv: vec![m],
             });
         }
+        let result = super::filter_threefold_lines(pos, history, result);
         Ok(result)
     }
 }

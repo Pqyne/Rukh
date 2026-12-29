@@ -106,7 +106,7 @@ pub fn explain_move(
             { "role": "user", "content": prompt }
         ],
         "temperature": 0.2,
-        "max_tokens": 160
+        "max_tokens": if cfg.model.contains("gpt-oss") { 512 } else { 200 }
     });
     if cfg.model.contains("gpt-oss") {
         body["reasoning_effort"] = serde_json::json!("low");
@@ -117,7 +117,14 @@ pub fn explain_move(
         .set("Authorization", &format!("Bearer {key}"))
         .set("Content-Type", "application/json")
         .send_json(body)
-        .map_err(|e| format!("Groq API error: {e}"))?;
+        .map_err(|e| match e {
+            ureq::Error::Status(code, r) => {
+                let detail = r.into_string().unwrap_or_default();
+                let short: String = detail.chars().take(180).collect();
+                format!("Groq API HTTP {code}: {short}")
+            }
+            other => format!("Groq API error: {other}"),
+        })?;
 
     let v: serde_json::Value = resp
         .into_json()

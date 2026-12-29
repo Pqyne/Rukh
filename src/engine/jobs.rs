@@ -1,9 +1,9 @@
 //! Background job runners: live analysis (one persistent engine) and the
 //! parallel review pool (one engine instance per worker thread).
 
-use super::{lite::LiteEngine, EngineChoice, Limits, PvLine, Score, SearchInfo};
+use super::{lite::LiteEngine, uci::UciStartOptions, EngineChoice, Limits, PvLine, Score, SearchInfo};
 use shakmaty::{Chess, Move, Position};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -19,6 +19,7 @@ enum LiveCmd {
         multipv: usize,
         stop: Arc<AtomicBool>,
     },
+    Release,
 }
 
 pub enum LiveEvent {
@@ -39,14 +40,35 @@ pub struct LiveWorker {
 
 impl LiveWorker {
     pub fn spawn(choice: EngineChoice, threads: usize, hash_mb: usize) -> Self {
+        Self::spawn_with_options(
+            choice,
+            UciStartOptions {
+                threads,
+                hash_mb,
+                ..Default::default()
+            },
+        )
+    }
+
+    pub fn spawn_with_options(choice: EngineChoice, opts: UciStartOptions) -> Self {
         let (tx, cmd_rx) = mpsc::channel::<LiveCmd>();
         let (ev_tx, rx) = mpsc::channel::<LiveEvent>();
         let c2 = choice.clone();
-        std::thread::Builder::new()
+        let ev_tx_err = ev_tx.clone();
+        let spawned = std::thread::Builder::new()
             .name("live-analysis".into())
-            .spawn(move || live_thread(c2, threads, hash_mb, cmd_rx, ev_tx))
-            .expect("spawn live thread");
-        LiveWorker { tx: Some(tx), rx, current_stop: None, next_job: 1, current_job: 0, choice }
+            .spawn(move || live_thread(c2, opts, cmd_rx, ev_tx));
+        let tx = match spawned {
+            Ok(_) => Some(tx),
+            Err(e) => {
+                let _ = ev_tx_err.send(LiveEvent::Error {
+                    job: 0,
+                    msg: format!("Failed to spawn live analysis thread: {e}"),
+                });
+                None
+            }
+        };
+        LiveWorker { tx, rx, current_stop: None, next_job: 1, current_job: 0, choice }
     }
 
     pub fn analyze(&mut self, pos: &Chess, history: Vec<u64>, limits: Limits, multipv: usize) -> u64 {
@@ -67,6 +89,14 @@ impl LiveWorker {
             s.store(true, Ordering::Relaxed);
         }
     }
+
+    /// Stop any active search and shut down the underlying engine process immediately.
+    pub fn release(&mut self) {
+        self.stop();
+        if let Some(tx) = &self.tx {
+            let _ = tx.send(LiveCmd::Release);
+        }
+    }
 }
 
 impl Drop for LiveWorker {
@@ -76,19 +106,32 @@ impl Drop for LiveWorker {
     }
 }
 
-fn live_thread(choice: EngineChoice, threads: usize, hash_mb: usize, cmd_rx: Receiver<LiveCmd>, ev: Sender<LiveEvent>) {
+fn live_thread(choice: EngineChoice, opts: UciStartOptions, cmd_rx: Receiver<LiveCmd>, ev: Sender<LiveEvent>) {
     let mut engine: Option<Box<dyn super::Analyzer>> = None;
-    while let Ok(mut cmd) = cmd_rx.recv() {
+    let idle_timeout = std::time::Duration::from_secs(10);
+    loop {
+        let mut cmd = match cmd_rx.recv_timeout(idle_timeout) {
+            Ok(c) => c,
+            Err(mpsc::RecvTimeoutError::Timeout) => {
+                // Release idle engine process (e.g. stockfish.exe) to free CPU/RAM.
+                engine = None;
+                continue;
+            }
+            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+        };
         // Skip stale requests: only the newest one matters.
         while let Ok(newer) = cmd_rx.try_recv() {
             cmd = newer;
         }
-        let LiveCmd::Analyze { job, pos, history, limits, multipv, stop } = cmd;
+        let LiveCmd::Analyze { job, pos, history, limits, multipv, stop } = cmd else {
+            engine = None;
+            continue;
+        };
         if stop.load(Ordering::Relaxed) {
             continue;
         }
         if engine.is_none() {
-            match choice.create(threads, hash_mb) {
+            match choice.create_with_options(&opts) {
                 Ok(e) => {
                     let _ = ev.send(LiveEvent::EngineName(e.name()));
                     engine = Some(e);
@@ -99,7 +142,9 @@ fn live_thread(choice: EngineChoice, threads: usize, hash_mb: usize, cmd_rx: Rec
                 }
             }
         }
-        let eng = engine.as_mut().unwrap();
+        let Some(eng) = engine.as_mut() else {
+            continue;
+        };
         let ev2 = ev.clone();
         let mut on_info = |info: &SearchInfo| {
             let _ = ev2.send(LiveEvent::Info { job, info: info.clone() });
@@ -151,6 +196,28 @@ impl ReviewRunner {
         limits: Limits,
         multipv: usize,
     ) -> Self {
+        Self::start_with_options(
+            choice,
+            workers,
+            UciStartOptions {
+                threads: 1,
+                hash_mb,
+                ..Default::default()
+            },
+            tasks,
+            limits,
+            multipv,
+        )
+    }
+
+    pub fn start_with_options(
+        choice: EngineChoice,
+        workers: usize,
+        opts: UciStartOptions,
+        tasks: Vec<ReviewTask>,
+        limits: Limits,
+        multipv: usize,
+    ) -> Self {
         let total = tasks.len();
         let workers = workers.clamp(1, total.max(1));
         let chunk = 4usize;
@@ -161,33 +228,75 @@ impl ReviewRunner {
             queue.push_back(v);
         }
         let queue = Arc::new(Mutex::new(queue));
+        let pos_cache: Arc<Mutex<HashMap<(u64, u8), Vec<PvLine>>>> =
+            Arc::new(Mutex::new(HashMap::new()));
         let cancel = Arc::new(AtomicBool::new(false));
         let alive = Arc::new(AtomicUsize::new(workers));
         let (tx, rx) = mpsc::channel();
         for w in 0..workers {
             let queue = queue.clone();
+            let pos_cache = pos_cache.clone();
             let cancel = cancel.clone();
             let alive = alive.clone();
             let tx = tx.clone();
             let choice = choice.clone();
             let limits = limits.clone();
-            std::thread::Builder::new()
+            let mut w_opts = opts.clone();
+            w_opts.threads = 1;
+            let alive_spawn = alive.clone();
+            let tx_spawn = tx.clone();
+            let spawned = std::thread::Builder::new()
                 .name(format!("review-{w}"))
                 .spawn(move || {
-                    match choice.create(1, hash_mb) {
+                    struct FinishGuard {
+                        alive: Arc<AtomicUsize>,
+                        tx: Sender<ReviewEvent>,
+                    }
+                    impl Drop for FinishGuard {
+                        fn drop(&mut self) {
+                            if self.alive.fetch_sub(1, Ordering::SeqCst) == 1 {
+                                let _ = self.tx.send(ReviewEvent::Finished);
+                            }
+                        }
+                    }
+                    let _guard = FinishGuard {
+                        alive: alive.clone(),
+                        tx: tx.clone(),
+                    };
+                    match choice.create_with_options(&w_opts) {
                         Ok(mut eng) => {
                             let mut sink = |_: &SearchInfo| {};
                             'outer: loop {
-                                let next = queue.lock().unwrap().pop_front();
+                                let next = queue.lock().unwrap_or_else(|e| e.into_inner()).pop_front();
                                 let Some(chunk) = next else { break };
                                 for t in chunk {
                                     if cancel.load(Ordering::Relaxed) {
                                         break 'outer;
                                     }
+                                    let h = super::hash_position(&t.pos);
+                                    let rep_count = t
+                                        .history
+                                        .iter()
+                                        .filter(|&&x| x == h)
+                                        .count()
+                                        .min(255) as u8;
+                                    let cache_key = (h, rep_count);
+                                    let cached = pos_cache
+                                        .lock()
+                                        .ok()
+                                        .and_then(|c| c.get(&cache_key).cloned());
                                     let lines = if t.pos.is_game_over() {
                                         Ok(vec![terminal_line(&t.pos)])
+                                    } else if let Some(hit) = cached {
+                                        Ok(hit)
                                     } else {
-                                        eng.analyze(&t.pos, &t.history, &limits, multipv, &cancel, &mut sink)
+                                        let res = eng.analyze(&t.pos, &t.history, &limits, multipv, &cancel, &mut sink);
+                                        if let Ok(ref ls) = res {
+                                            if let Ok(mut c) = pos_cache.lock() {
+                                                c.insert(cache_key, ls.clone());
+                                            }
+                                        }
+                                        res
                                     };
                                     match lines {
                                         Ok(lines) => {
@@ -205,11 +314,13 @@ impl ReviewRunner {
                             let _ = tx.send(ReviewEvent::Error(e));
                         }
                     }
-                    if alive.fetch_sub(1, Ordering::SeqCst) == 1 {
-                        let _ = tx.send(ReviewEvent::Finished);
-                    }
-                })
-                .expect("spawn review worker");
+                });
+            if let Err(e) = spawned {
+                let _ = tx_spawn.send(ReviewEvent::Error(format!("Failed to spawn review worker {w}: {e}")));
+                if alive_spawn.fetch_sub(1, Ordering::SeqCst) == 1 {
+                    let _ = tx_spawn.send(ReviewEvent::Finished);
+                }
+            }
         }
         ReviewRunner { rx, cancel, total, done: 0, workers, started: std::time::Instant::now() }
     }

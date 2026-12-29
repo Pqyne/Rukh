@@ -492,8 +492,15 @@ impl FastBoard {
     }
 
     /// Generate pseudo-legal moves into a stack array; returns number of moves generated.
-    pub fn gen_moves(&self, out: &mut [FastMove; 256], captures_only: bool) -> usize {
+    pub fn gen_moves(&self, out: &mut [FastMove; 320], captures_only: bool) -> usize {
         let mut count = 0usize;
+        let max_len = out.len();
+        let mut push = |m: FastMove| {
+            if count < max_len {
+                out[count] = m;
+                count += 1;
+            }
+        };
         let us = self.turn;
         let them = us ^ 1;
         let occ = Bitboard(self.occupied());
@@ -521,20 +528,17 @@ impl FastBoard {
                 let cap = self.mailbox[to];
                 if rank == promo_rank {
                     for pr in [4u8, 3, 2, 1] {
-                        out[count] = FastMove::new(from as u8, to as u8, pr, cap, FLAG_NORMAL);
-                        count += 1;
+                        push(FastMove::new(from as u8, to as u8, pr, cap, FLAG_NORMAL));
                     }
                 } else {
-                    out[count] = FastMove::new(from as u8, to as u8, 7, cap, FLAG_NORMAL);
-                    count += 1;
+                    push(FastMove::new(from as u8, to as u8, 7, cap, FLAG_NORMAL));
                 }
             }
             // En passant.
             if self.ep < 64 {
                 let ep_bit = 1u64 << self.ep;
                 if (attacks::pawn_attacks(color_s, Square::new(from as u32)).0 & ep_bit) != 0 {
-                    out[count] = FastMove::new(from as u8, self.ep, 7, make_piece(them, 0), FLAG_EP);
-                    count += 1;
+                    push(FastMove::new(from as u8, self.ep, 7, make_piece(them, 0), FLAG_EP));
                 }
             }
             // Pushes.
@@ -542,17 +546,14 @@ impl FastBoard {
             if self.mailbox[push_to] == EMPTY {
                 if rank == promo_rank {
                     for pr in [4u8, 3, 2, 1] {
-                        out[count] = FastMove::new(from as u8, push_to as u8, pr, EMPTY, FLAG_NORMAL);
-                        count += 1;
+                        push(FastMove::new(from as u8, push_to as u8, pr, EMPTY, FLAG_NORMAL));
                     }
                 } else if !captures_only {
-                    out[count] = FastMove::new(from as u8, push_to as u8, 7, EMPTY, FLAG_NORMAL);
-                    count += 1;
+                    push(FastMove::new(from as u8, push_to as u8, 7, EMPTY, FLAG_NORMAL));
                     if rank == start_rank {
                         let d_to = (push_to as i32 + dir) as usize;
                         if self.mailbox[d_to] == EMPTY {
-                            out[count] = FastMove::new(from as u8, d_to as u8, 7, EMPTY, FLAG_DOUBLE);
-                            count += 1;
+                            push(FastMove::new(from as u8, d_to as u8, 7, EMPTY, FLAG_DOUBLE));
                         }
                     }
                 }
@@ -568,8 +569,7 @@ impl FastBoard {
             while att != 0 {
                 let to = att.trailing_zeros() as usize;
                 att &= att - 1;
-                out[count] = FastMove::new(from as u8, to as u8, 7, self.mailbox[to], FLAG_NORMAL);
-                count += 1;
+                push(FastMove::new(from as u8, to as u8, 7, self.mailbox[to], FLAG_NORMAL));
             }
         }
 
@@ -582,8 +582,7 @@ impl FastBoard {
             while att != 0 {
                 let to = att.trailing_zeros() as usize;
                 att &= att - 1;
-                out[count] = FastMove::new(from as u8, to as u8, 7, self.mailbox[to], FLAG_NORMAL);
-                count += 1;
+                push(FastMove::new(from as u8, to as u8, 7, self.mailbox[to], FLAG_NORMAL));
             }
         }
 
@@ -596,8 +595,7 @@ impl FastBoard {
             while att != 0 {
                 let to = att.trailing_zeros() as usize;
                 att &= att - 1;
-                out[count] = FastMove::new(from as u8, to as u8, 7, self.mailbox[to], FLAG_NORMAL);
-                count += 1;
+                push(FastMove::new(from as u8, to as u8, 7, self.mailbox[to], FLAG_NORMAL));
             }
         }
 
@@ -607,8 +605,7 @@ impl FastBoard {
             while att != 0 {
                 let to = att.trailing_zeros() as usize;
                 att &= att - 1;
-                out[count] = FastMove::new(from as u8, to as u8, 7, self.mailbox[to], FLAG_NORMAL);
-                count += 1;
+                push(FastMove::new(from as u8, to as u8, 7, self.mailbox[to], FLAG_NORMAL));
             }
             if !captures_only && !self.is_attacked(from, them) {
                 if us == 0 {
@@ -618,8 +615,7 @@ impl FastBoard {
                         && !self.is_attacked(5, 1)
                         && !self.is_attacked(6, 1)
                     {
-                        out[count] = FastMove::new(4, 6, 7, EMPTY, FLAG_CASTLE);
-                        count += 1;
+                        push(FastMove::new(4, 6, 7, EMPTY, FLAG_CASTLE));
                     }
                     if (self.castling & 2) != 0
                         && self.mailbox[3] == EMPTY
@@ -628,8 +624,7 @@ impl FastBoard {
                         && !self.is_attacked(3, 1)
                         && !self.is_attacked(2, 1)
                     {
-                        out[count] = FastMove::new(4, 2, 7, EMPTY, FLAG_CASTLE);
-                        count += 1;
+                        push(FastMove::new(4, 2, 7, EMPTY, FLAG_CASTLE));
                     }
                 } else {
                     if (self.castling & 4) != 0
@@ -638,8 +633,7 @@ impl FastBoard {
                         && !self.is_attacked(61, 0)
                         && !self.is_attacked(62, 0)
                     {
-                        out[count] = FastMove::new(60, 62, 7, EMPTY, FLAG_CASTLE);
-                        count += 1;
+                        push(FastMove::new(60, 62, 7, EMPTY, FLAG_CASTLE));
                     }
                     if (self.castling & 8) != 0
                         && self.mailbox[59] == EMPTY
@@ -648,8 +642,7 @@ impl FastBoard {
                         && !self.is_attacked(59, 0)
                         && !self.is_attacked(58, 0)
                     {
-                        out[count] = FastMove::new(60, 58, 7, EMPTY, FLAG_CASTLE);
-                        count += 1;
+                        push(FastMove::new(60, 58, 7, EMPTY, FLAG_CASTLE));
                     }
                 }
             }
@@ -670,7 +663,7 @@ impl FastBoard {
         if depth == 0 {
             return 1;
         }
-        let mut moves = [FastMove::default(); 256];
+        let mut moves = [FastMove::default(); 320];
         let len = self.gen_moves(&mut moves, false);
         let mut nodes = 0u64;
         for i in 0..len {

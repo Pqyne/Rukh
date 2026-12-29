@@ -4,6 +4,7 @@ use super::{Analyzer, Limits, PvLine, Score, SearchInfo};
 use shakmaty::fen::Fen;
 use shakmaty::uci::UciMove;
 use shakmaty::{CastlingMode, Chess, EnPassantMode, Move, Position};
+use std::collections::HashSet;
 use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::process::{Child, ChildStdin, Command, Stdio};
@@ -11,16 +12,55 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
+#[derive(Clone, Debug)]
+pub struct UciStartOptions {
+    pub threads: usize,
+    pub hash_mb: usize,
+    pub contempt: Option<i32>,
+    pub ponder: bool,
+    pub syzygy_path: String,
+    pub limit_strength: bool,
+    pub uci_elo: Option<u32>,
+    pub custom_options: Vec<(String, String)>,
+}
+
+impl Default for UciStartOptions {
+    fn default() -> Self {
+        UciStartOptions {
+            threads: 1,
+            hash_mb: 64,
+            contempt: None,
+            ponder: false,
+            syzygy_path: String::new(),
+            limit_strength: false,
+            uci_elo: None,
+            custom_options: Vec::new(),
+        }
+    }
+}
+
 pub struct UciEngine {
     child: Child,
     stdin: ChildStdin,
     lines: Receiver<String>,
     name: String,
     multipv_set: usize,
+    pub supported_options: HashSet<String>,
 }
 
 impl UciEngine {
     pub fn start(path: &Path, threads: usize, hash_mb: usize) -> Result<Self, String> {
+        Self::start_with_options(
+            path,
+            &UciStartOptions {
+                threads,
+                hash_mb,
+                ..Default::default()
+            },
+        )
+    }
+
+    pub fn start_with_options(path: &Path, opts: &UciStartOptions) -> Result<Self, String> {
         let mut cmd = Command::new(path);
         cmd.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
         if let Some(dir) = path.parent() {
@@ -30,8 +70,7 @@ impl UciEngine {
         {
             use std::os::windows::process::CommandExt;
             const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-            const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000;
-            cmd.creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
+            cmd.creation_flags(CREATE_NO_WINDOW);
         }
         let mut child = cmd
             .spawn()
@@ -61,6 +100,7 @@ impl UciEngine {
                 .map(|s| s.to_string_lossy().to_string())
                 .unwrap_or_else(|| "UCI".into()),
             multipv_set: 0,
+            supported_options: HashSet::new(),
         };
         eng.send("uci")?;
         let deadline = Instant::now() + Duration::from_secs(10);
@@ -68,13 +108,49 @@ impl UciEngine {
             let line = eng.read_line(deadline)?;
             if let Some(n) = line.strip_prefix("id name ") {
                 eng.name = n.trim().to_string();
+            } else if let Some(rest) = line.strip_prefix("option name ") {
+                if let Some((opt_name, _)) = rest.split_once(" type ") {
+                    eng.supported_options.insert(opt_name.trim().to_lowercase());
+                }
             }
             if line.trim() == "uciok" {
                 break;
             }
         }
-        eng.send(&format!("setoption name Threads value {}", threads.max(1)))?;
-        eng.send(&format!("setoption name Hash value {}", hash_mb.max(1)))?;
+        eng.send(&format!("setoption name Threads value {}", opts.threads.max(1)))?;
+        eng.send(&format!("setoption name Hash value {}", opts.hash_mb.max(1)))?;
+        if eng.supported_options.contains("ponder") {
+            let val = if opts.ponder { "true" } else { "false" };
+            let _ = eng.send(&format!("setoption name Ponder value {val}"));
+        }
+        if let Some(c) = opts.contempt {
+            if eng.supported_options.contains("contempt") {
+                let _ = eng.send(&format!("setoption name Contempt value {c}"));
+            }
+        }
+        if !opts.syzygy_path.trim().is_empty() && eng.supported_options.contains("syzygypath") {
+            let _ = eng.send(&format!(
+                "setoption name SyzygyPath value {}",
+                opts.syzygy_path.trim()
+            ));
+        }
+        if opts.limit_strength && eng.supported_options.contains("uci_limitstrength") {
+            let _ = eng.send("setoption name UCI_LimitStrength value true");
+            if let Some(elo) = opts.uci_elo {
+                if eng.supported_options.contains("uci_elo") {
+                    let _ = eng.send(&format!("setoption name UCI_Elo value {}", elo.clamp(400, 3200)));
+                }
+            }
+        }
+        if eng.supported_options.contains("uci_showwdl") {
+            let _ = eng.send("setoption name UCI_ShowWDL value true");
+        }
+        for (k, v) in &opts.custom_options {
+            let kt = k.trim();
+            if !kt.is_empty() {
+                let _ = eng.send(&format!("setoption name {kt} value {}", v.trim()));
+            }
+        }
         eng.sync()?;
         Ok(eng)
     }
@@ -124,6 +200,7 @@ impl Drop for UciEngine {
             std::thread::sleep(Duration::from_millis(20));
         }
         let _ = self.child.kill();
+        let _ = self.child.wait();
     }
 }
 
@@ -148,6 +225,10 @@ fn parse_info(line: &str) -> Option<(u32, usize, Score, u64, u64, u64, Vec<Strin
             "nodes" => nodes = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
             "nps" => nps = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
             "time" => time = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
+            "wdl" => {
+                // Consume W/D/L values sent when UCI_ShowWDL is enabled.
+                let _ = (it.next(), it.next(), it.next());
+            }
             "score" => {
                 let kind = it.next()?;
                 let v: i32 = it.next()?.parse().ok()?;
@@ -188,7 +269,7 @@ impl Analyzer for UciEngine {
     fn analyze(
         &mut self,
         pos: &Chess,
-        _history: &[u64],
+        history: &[u64],
         limits: &Limits,
         multipv: usize,
         stop: &AtomicBool,
@@ -199,7 +280,18 @@ impl Analyzer for UciEngine {
             let score = if pos.is_check() { Score::Mate(0) } else { Score::Cp(0) };
             return Ok(vec![PvLine { score, depth: 0, pv: vec![] }]);
         }
-        let multipv = multipv.clamp(1, legal.len());
+        let non_rep_moves: Vec<Move> = if history.len() >= 2 {
+            legal
+                .iter()
+                .filter(|m| !super::would_cause_threefold(pos, history, m))
+                .cloned()
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let use_searchmoves = !non_rep_moves.is_empty() && non_rep_moves.len() < legal.len();
+        let max_pv = if use_searchmoves { non_rep_moves.len() } else { legal.len() };
+        let multipv = multipv.clamp(1, max_pv);
         if self.multipv_set != multipv {
             self.send(&format!("setoption name MultiPV value {multipv}"))?;
             self.multipv_set = multipv;
@@ -223,22 +315,47 @@ impl Analyzer for UciEngine {
                 go.push_str(" depth 18");
             }
         }
+        if use_searchmoves {
+            go.push_str(" searchmoves");
+            for m in &non_rep_moves {
+                go.push(' ');
+                go.push_str(&move_to_uci(m));
+            }
+        }
         self.send(&go)?;
 
-        let mut lines: Vec<Option<PvLine>> = vec![None; multipv];
+        let mut committed: Vec<PvLine> = Vec::new();
+        let mut fallback_bound: Option<PvLine> = None;
+        let mut cur_depth: u32 = 0;
+        let mut cur_lines: Vec<Option<PvLine>> = vec![None; multipv];
         let mut stop_sent = false;
-        loop {
+        let mut stop_sent_at: Option<Instant> = None;
+        let mut last_output_at = Instant::now();
+        let bestmove_uci: Option<String> = loop {
             if stop.load(Ordering::Relaxed) && !stop_sent {
                 self.send("stop")?;
                 stop_sent = true;
+                stop_sent_at = Some(Instant::now());
+            }
+            if let Some(st) = stop_sent_at {
+                if st.elapsed() > Duration::from_secs(3) {
+                    break None;
+                }
+            } else if !limits.infinite && last_output_at.elapsed() > Duration::from_secs(45) {
+                let _ = self.send("stop");
+                stop_sent = true;
+                stop_sent_at = Some(Instant::now());
             }
             let line = match self.lines.recv_timeout(Duration::from_millis(30)) {
-                Ok(l) => l,
+                Ok(l) => {
+                    last_output_at = Instant::now();
+                    l
+                }
                 Err(RecvTimeoutError::Timeout) => continue,
                 Err(RecvTimeoutError::Disconnected) => return Err("engine process exited".into()),
             };
             if line.starts_with("bestmove") {
-                break;
+                break line.split_whitespace().nth(1).map(|s| s.to_string());
             }
             if let Some((depth, mpv, score, nodes, nps, time, pv)) = parse_info(&line) {
                 let moves = uci_pv_to_moves(pos, &pv);
@@ -254,15 +371,99 @@ impl Analyzer for UciEngine {
                     nps,
                     time_ms: time,
                 });
-                lines[mpv - 1] = Some(PvLine { score, depth, pv: moves });
+                if depth > cur_depth {
+                    if cur_lines.iter().all(|x| x.is_some()) {
+                        committed = cur_lines.iter().filter_map(|x| x.clone()).collect();
+                    }
+                    cur_depth = depth;
+                    cur_lines = vec![None; multipv];
+                }
+                if depth == cur_depth {
+                    cur_lines[mpv - 1] = Some(PvLine { score, depth, pv: moves });
+                    if cur_lines.iter().all(|x| x.is_some()) {
+                        committed = cur_lines.iter().filter_map(|x| x.clone()).collect();
+                    }
+                }
+            } else if line.contains(" pv ") && (line.contains("lowerbound") || line.contains("upperbound")) {
+                // Keep a fallback bound line in case bestmove arrives with no non-bound info pv.
+                let mut it = line.split_whitespace();
+                let mut b_depth = 0u32;
+                let mut b_score = None;
+                let mut b_pv = Vec::new();
+                while let Some(tok) = it.next() {
+                    match tok {
+                        "depth" => b_depth = it.next().and_then(|v| v.parse().ok()).unwrap_or(0),
+                        "score" => {
+                            if let (Some(kind), Some(vs)) = (it.next(), it.next()) {
+                                if let Ok(v) = vs.parse::<i32>() {
+                                    b_score = Some(if kind == "mate" { Score::Mate(v) } else { Score::Cp(v) });
+                                }
+                            }
+                        }
+                        "pv" => {
+                            b_pv = it.by_ref().map(|s| s.to_string()).collect();
+                            break;
+                        }
+                        _ => {}
+                    }
+                }
+                if let Some(sc) = b_score {
+                    let moves = uci_pv_to_moves(pos, &b_pv);
+                    if !moves.is_empty() {
+                        fallback_bound = Some(PvLine { score: sc, depth: b_depth, pv: moves });
+                    }
+                }
+            }
+        };
+        let mut raw_out: Vec<PvLine> = if cur_lines.iter().all(|x| x.is_some()) {
+            let mut v: Vec<PvLine> = cur_lines.into_iter().flatten().collect();
+            v.sort_by(|a, b| b.score.to_cp().cmp(&a.score.to_cp()));
+            v
+        } else if !committed.is_empty() {
+            if let Some(l0) = cur_lines[0].clone().filter(|l| l.depth > committed[0].depth) {
+                let first_mv = l0.pv.first().cloned();
+                let mut v = Vec::with_capacity(multipv);
+                v.push(l0);
+                for item in committed {
+                    if v.len() >= multipv {
+                        break;
+                    }
+                    if item.pv.first() != first_mv.as_ref() {
+                        v.push(item);
+                    }
+                }
+                v
+            } else {
+                committed.sort_by(|a, b| b.score.to_cp().cmp(&a.score.to_cp()));
+                committed
+            }
+        } else {
+            let mut v: Vec<PvLine> = cur_lines.into_iter().flatten().collect();
+            v.sort_by(|a, b| b.score.to_cp().cmp(&a.score.to_cp()));
+            v
+        };
+        let mut out: Vec<PvLine> = Vec::with_capacity(raw_out.len());
+        for line in raw_out.drain(..) {
+            let first = line.pv.first();
+            if !out.iter().any(|existing| existing.pv.first() == first) {
+                out.push(line);
             }
         }
-        let mut out: Vec<PvLine> = lines.into_iter().flatten().collect();
-        out.sort_by(|a, b| b.score.to_cp().cmp(&a.score.to_cp()));
+        if out.is_empty() {
+            if let Some(fb) = fallback_bound {
+                out.push(fb);
+            } else if let Some(bm) = bestmove_uci {
+                if let Ok(u) = UciMove::from_ascii(bm.as_bytes()) {
+                    if let Ok(m) = u.to_move(pos) {
+                        out.push(PvLine { score: Score::Cp(0), depth: 0, pv: vec![m] });
+                    }
+                }
+            }
+        }
         if out.is_empty() {
             return Err("engine returned no analysis".into());
         }
-        Ok(out)
+        Ok(super::filter_threefold_lines(pos, history, out))
     }
 }
 

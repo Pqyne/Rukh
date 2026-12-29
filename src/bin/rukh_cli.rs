@@ -7,7 +7,7 @@ use rukh::game::{GameRecord, GameSource};
 use rukh::hardware::HardwareProfile;
 use rukh::openings::OpeningBook;
 use rukh::pgn::parse_pgn;
-use rukh::review::GameReview;
+use rukh::review::{ClassificationConfig, GameReview, MoveClass};
 use shakmaty::{Chess, Color};
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -37,10 +37,18 @@ fn main() {
         }
         "review" => {
             let Some(path) = args.get(2) else {
-                eprintln!("Usage: rukh_cli review <file.pgn> [depth]");
+                eprintln!("Usage: rukh_cli review <file.pgn> [depth] [--lite]");
                 std::process::exit(1);
             };
-            let depth: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(10);
+            let use_lite = args.iter().skip(3).any(|a| a == "--lite");
+            let sf_path = PathBuf::from("engines/stockfish.exe");
+            let use_sf = !use_lite && sf_path.exists();
+            let depth: u32 = args
+                .iter()
+                .skip(3)
+                .find(|a| a.as_str() != "--lite")
+                .and_then(|s| s.parse().ok())
+                .unwrap_or(if use_sf { 15 } else { 10 });
             let text = std::fs::read_to_string(path).expect("cannot read PGN file");
             let parsed = parse_pgn(&text);
             let first = parsed.first().expect("no game in PGN");
@@ -55,14 +63,21 @@ fn main() {
                     history: game.history_before(i),
                 });
             }
-            let runner = ReviewRunner::start(
-                EngineChoice::Lite,
-                hw.default_workers(),
-                16,
-                tasks,
-                Limits::depth(depth).with_movetime(1500),
-                2,
-            );
+            let (choice, workers, limits) = if use_sf {
+                (
+                    EngineChoice::Uci(sf_path),
+                    hw.default_workers().min(4),
+                    Limits::depth(depth).with_movetime(900),
+                )
+            } else {
+                (
+                    EngineChoice::Lite,
+                    hw.default_workers(),
+                    Limits::depth(depth).with_movetime(1500),
+                )
+            };
+            let choice_label = choice.label();
+            let runner = ReviewRunner::start(choice, workers, 16, tasks, limits, 2);
             let mut rev = GameReview::empty(game.len());
             while let Ok(ev) = runner.rx.recv() {
                 match ev {
@@ -74,7 +89,8 @@ fn main() {
                 }
             }
             let _ = terminal_line(&Chess::default());
-            rev.recompute(&game, &book);
+            rev.recompute_with_config(&game, &book, &ClassificationConfig::default());
+            println!("Engine: {choice_label} (depth {depth})");
             println!(
                 "{} vs {} ({})",
                 game.player(Color::White),
@@ -84,18 +100,64 @@ fn main() {
             if let Some(op) = &rev.opening_name {
                 println!("Opening: {} {op}", rev.opening_eco.as_deref().unwrap_or(""));
             }
-            println!(
-                "White accuracy: {:.1}% (blunders: {}, mistakes: {}, brilliant: {}, great: {})",
-                rev.white.accuracy, rev.white.blunder, rev.white.mistake, rev.white.brilliant, rev.white.great
-            );
-            println!(
-                "Black accuracy: {:.1}% (blunders: {}, mistakes: {}, brilliant: {}, great: {})",
-                rev.black.accuracy, rev.black.blunder, rev.black.mistake, rev.black.brilliant, rev.black.great
-            );
+            for (side_name, st) in [("White", &rev.white), ("Black", &rev.black)] {
+                println!(
+                    "{side_name}: accuracy {:.1}% | est_rating {} | acpl {:.1} | book {} | brilliant {} | great {} | best {} | excellent {} | good {} | inaccuracy {} | mistake {} | miss {} | blunder {}",
+                    st.accuracy,
+                    st.est_rating,
+                    st.acpl,
+                    st.book,
+                    st.brilliant,
+                    st.great,
+                    st.best,
+                    st.excellent,
+                    st.good,
+                    st.inaccuracy,
+                    st.mistake,
+                    st.miss,
+                    st.blunder,
+                );
+            }
+            println!("Opening (first 6 plies):");
+            for i in 0..game.len().min(6) {
+                let move_no = i / 2 + 1;
+                let sep = if i % 2 == 0 { "." } else { "..." };
+                if let Some(ev) = rev.moves.get(i).and_then(|o| o.as_ref()) {
+                    println!(
+                        "  {move_no}{sep} {} [{}] loss={:.1}% best={} | {}",
+                        game.sans[i],
+                        ev.class.label(),
+                        ev.win_loss,
+                        ev.best_san,
+                        ev.reason
+                    );
+                } else {
+                    println!("  {move_no}{sep} {} [n/a]", game.sans[i]);
+                }
+            }
+            println!("Notable moves (Blunder/Mistake/Miss/Brilliant):");
+            for (i, ev_opt) in rev.moves.iter().enumerate() {
+                let Some(ev) = ev_opt.as_ref() else { continue };
+                if matches!(
+                    ev.class,
+                    MoveClass::Blunder | MoveClass::Mistake | MoveClass::Miss | MoveClass::Brilliant
+                ) {
+                    let move_no = i / 2 + 1;
+                    let sep = if i % 2 == 0 { "." } else { "..." };
+                    println!(
+                        "  {move_no}{sep} {} [{}] loss={:.1}% best={} | {}",
+                        game.sans[i],
+                        ev.class.label(),
+                        ev.win_loss,
+                        ev.best_san,
+                        ev.reason
+                    );
+                }
+            }
         }
         _ => {
             println!("rukh_cli bench [depth]");
-            println!("rukh_cli review <file.pgn> [depth]");
+            println!("rukh_cli review <file.pgn> [depth] [--lite]");
         }
     }
 }

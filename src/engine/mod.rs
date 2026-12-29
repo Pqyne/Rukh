@@ -26,9 +26,9 @@ pub enum Score {
 impl Score {
     pub fn negate(self) -> Score {
         match self {
-            Score::Cp(c) => Score::Cp(-c),
-            Score::Mate(0) => Score::Mate(1),
-            Score::Mate(n) => Score::Mate(-n),
+            Score::Cp(c) => Score::Cp(c.saturating_neg()),
+            Score::Mate(0) => Score::Mate(0),
+            Score::Mate(n) => Score::Mate(n.saturating_neg()),
         }
     }
 
@@ -147,10 +147,21 @@ impl EngineChoice {
 
     /// Create an analyzer instance. `threads`/`hash_mb` only apply to UCI/Pro engines.
     pub fn create(&self, threads: usize, hash_mb: usize) -> Result<Box<dyn Analyzer>, String> {
+        self.create_with_options(&uci::UciStartOptions {
+            threads,
+            hash_mb,
+            ..Default::default()
+        })
+    }
+
+    pub fn create_with_options(&self, opts: &uci::UciStartOptions) -> Result<Box<dyn Analyzer>, String> {
         match self {
-            EngineChoice::Lite => Ok(Box::new(lite::LiteEngine::new(hash_mb.clamp(1, 256)))),
-            EngineChoice::Pro => Ok(Box::new(pro::ProEngine::new(threads, hash_mb.clamp(8, 512)))),
-            EngineChoice::Uci(path) => Ok(Box::new(uci::UciEngine::start(path, threads, hash_mb)?)),
+            EngineChoice::Lite => Ok(Box::new(lite::LiteEngine::new(opts.hash_mb.clamp(1, 256)))),
+            EngineChoice::Pro => Ok(Box::new(pro::ProEngine::new(
+                opts.threads,
+                opts.hash_mb.clamp(8, 512),
+            ))),
+            EngineChoice::Uci(path) => Ok(Box::new(uci::UciEngine::start_with_options(path, opts)?)),
         }
     }
 }
@@ -160,4 +171,42 @@ pub fn hash_position(pos: &Chess) -> u64 {
     use shakmaty::zobrist::{Zobrist64, ZobristHash};
     use shakmaty::EnPassantMode;
     pos.zobrist_hash::<Zobrist64>(EnPassantMode::Legal).0
+}
+
+/// Returns `true` if playing `mv` from `pos` creates a 3rd occurrence (threefold repetition)
+/// of a position already present at least twice in `history` (including `pos`).
+pub fn would_cause_threefold(pos: &Chess, history: &[u64], mv: &Move) -> bool {
+    use shakmaty::Position;
+    let mut after = pos.clone();
+    after.play_unchecked(mv);
+    let after_key = hash_position(&after);
+    let cur_key = hash_position(pos);
+    let mut count = history.iter().filter(|&&h| h == after_key).count();
+    if history.last() != Some(&cur_key) && cur_key == after_key {
+        count += 1;
+    }
+    count >= 2
+}
+
+/// Moves any PV line whose first move causes a threefold repetition after all
+/// non-repeating lines, keeping the engine's score order within each group.
+pub fn filter_threefold_lines(pos: &Chess, history: &[u64], lines: Vec<PvLine>) -> Vec<PvLine> {
+    if history.len() < 2 || lines.is_empty() {
+        return lines;
+    }
+    let mut ok = Vec::with_capacity(lines.len());
+    let mut rep = Vec::new();
+    for line in lines {
+        if line.pv.first().is_some_and(|m| would_cause_threefold(pos, history, m)) {
+            rep.push(line);
+        } else {
+            ok.push(line);
+        }
+    }
+    if ok.is_empty() {
+        rep
+    } else {
+        ok.extend(rep);
+        ok
+    }
 }

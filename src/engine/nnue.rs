@@ -138,7 +138,7 @@ impl Accumulator {
             sum += t * (net.out_weights[HIDDEN_SIZE + i] as i32);
         }
         let raw = sum / QA + net.out_bias;
-        (raw * SCALE) / (QA * QB)
+        (raw * SCALE) / QB
     }
 }
 
