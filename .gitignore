@@ -4,4 +4,13 @@
 /exports/
 assets/ai_config.json
 assets/recent_users.json
+assets/app_settings.json
+assets/engine_versions.json
+assets/last_batch_summary.json
+assets/puzzle_bank.json
+assets/session_state.json
+assets/starred_users.txt
+*.bak
+*.log
+*.zip
 *.pdb
