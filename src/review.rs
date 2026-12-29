@@ -1,12 +1,147 @@
 //! Game review: move classification, accuracy, sharpness / only-move index,
 //! time-trouble correlation and summary statistics.
 
-use crate::engine::see::detect_sacrifice;
-use crate::engine::{PvLine, Score};
+use crate::engine::see::{
+    detect_quiet_brilliant_with_moves, detect_sacrifice_with_moves,
+    sacrifice_leads_to_stalemate_with_moves, SacrificeMotif,
+};
+use crate::engine::{hash_position, PvLine, Score};
 use crate::game::GameRecord;
 use crate::openings::OpeningBook;
 use eframe::egui::Color32;
-use shakmaty::{Color, Move, Position, Role};
+use serde::{Deserialize, Serialize};
+use shakmaty::{Chess, Color, Move, Position, Role, Square};
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ClassificationConfig {
+    pub book_max_loss: f64,
+    pub brilliant_max_loss: f64,
+    pub brilliant_min_sharpness: f64,
+    pub great_min_sharpness: f64,
+    pub best_max_loss: f64,
+    pub excellent_max_loss: f64,
+    pub good_max_loss: f64,
+    pub inaccuracy_max_loss: f64,
+    pub miss_min_prev_loss: f64,
+    pub blunder_min_loss: f64,
+    pub acc_decay_k: f64,
+    pub acc_weighted_ratio: f64,
+    pub harmonic_floor: f64,
+    pub crushing_guard_win: f64,
+    pub ahead_guard_win: f64,
+    pub lost_guard_win: f64,
+}
+
+impl Default for ClassificationConfig {
+    fn default() -> Self {
+        ClassificationConfig {
+            book_max_loss: 10.0,
+            brilliant_max_loss: 1.5,
+            brilliant_min_sharpness: 8.0,
+            great_min_sharpness: 16.0,
+            best_max_loss: 0.8,
+            excellent_max_loss: 2.5,
+            good_max_loss: 5.5,
+            inaccuracy_max_loss: 11.0,
+            miss_min_prev_loss: 12.0,
+            blunder_min_loss: 18.0,
+            acc_decay_k: 0.056,
+            acc_weighted_ratio: 0.50,
+            harmonic_floor: 20.0,
+            crushing_guard_win: 86.0,
+            ahead_guard_win: 72.0,
+            lost_guard_win: 20.0,
+        }
+    }
+}
+
+impl ClassificationConfig {
+    pub fn expected_points() -> Self {
+        ClassificationConfig {
+            book_max_loss: 8.0,
+            brilliant_max_loss: 1.5,
+            brilliant_min_sharpness: 8.0,
+            great_min_sharpness: 16.0,
+            best_max_loss: 0.5,
+            excellent_max_loss: 2.0,
+            good_max_loss: 5.0,
+            inaccuracy_max_loss: 10.0,
+            miss_min_prev_loss: 11.0,
+            blunder_min_loss: 18.0,
+            acc_decay_k: 0.056,
+            acc_weighted_ratio: 0.50,
+            harmonic_floor: 20.0,
+            crushing_guard_win: 86.0,
+            ahead_guard_win: 72.0,
+            lost_guard_win: 20.0,
+        }
+    }
+
+    pub fn strict() -> Self {
+        ClassificationConfig {
+            book_max_loss: 6.5,
+            brilliant_max_loss: 0.8,
+            brilliant_min_sharpness: 11.0,
+            great_min_sharpness: 19.0,
+            best_max_loss: 0.4,
+            excellent_max_loss: 1.5,
+            good_max_loss: 3.5,
+            inaccuracy_max_loss: 7.5,
+            miss_min_prev_loss: 10.0,
+            blunder_min_loss: 15.0,
+            acc_decay_k: 0.062,
+            acc_weighted_ratio: 0.45,
+            harmonic_floor: 18.0,
+            crushing_guard_win: 88.0,
+            ahead_guard_win: 72.0,
+            lost_guard_win: 20.0,
+        }
+    }
+
+    pub fn relaxed() -> Self {
+        ClassificationConfig {
+            book_max_loss: 12.0,
+            brilliant_max_loss: 2.0,
+            brilliant_min_sharpness: 6.0,
+            great_min_sharpness: 12.0,
+            best_max_loss: 1.2,
+            excellent_max_loss: 3.5,
+            good_max_loss: 7.5,
+            inaccuracy_max_loss: 15.0,
+            miss_min_prev_loss: 14.0,
+            blunder_min_loss: 22.0,
+            acc_decay_k: 0.04354,
+            acc_weighted_ratio: 0.65,
+            harmonic_floor: 22.0,
+            crushing_guard_win: 84.0,
+            ahead_guard_win: 68.0,
+            lost_guard_win: 22.0,
+        }
+    }
+
+    /// Lichess winning-chances thresholds: Inaccuracy >= 5%, Mistake >= 10%, Blunder >= 15%.
+    pub fn lichess() -> Self {
+        ClassificationConfig {
+            book_max_loss: 10.0,
+            brilliant_max_loss: 0.8,
+            brilliant_min_sharpness: 10.0,
+            great_min_sharpness: 16.0,
+            best_max_loss: 0.5,
+            excellent_max_loss: 2.0,
+            good_max_loss: 5.0,
+            inaccuracy_max_loss: 10.0,
+            miss_min_prev_loss: 10.0,
+            blunder_min_loss: 15.0,
+            acc_decay_k: 0.04354,
+            acc_weighted_ratio: 0.50,
+            harmonic_floor: 20.0,
+            crushing_guard_win: 86.0,
+            ahead_guard_win: 60.0,
+            lost_guard_win: 20.0,
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum MoveClass {
@@ -26,17 +161,17 @@ pub enum MoveClass {
 impl MoveClass {
     pub fn label(self) -> &'static str {
         match self {
-            MoveClass::Brilliant => "Sacrifice",
-            MoveClass::Great => "Critical",
-            MoveClass::Best => "Top Move",
-            MoveClass::Excellent => "Strong",
-            MoveClass::Good => "Solid",
-            MoveClass::Book => "Theory",
-            MoveClass::Forced => "Only Move",
-            MoveClass::Inaccuracy => "Slip",
-            MoveClass::Mistake => "Error",
-            MoveClass::Miss => "Missed",
-            MoveClass::Blunder => "Fatal",
+            MoveClass::Brilliant => "Brilliant",
+            MoveClass::Great => "Great",
+            MoveClass::Best => "Best",
+            MoveClass::Excellent => "Excellent",
+            MoveClass::Good => "Good",
+            MoveClass::Book => "Book",
+            MoveClass::Forced => "Forced",
+            MoveClass::Inaccuracy => "Inaccuracy",
+            MoveClass::Mistake => "Mistake",
+            MoveClass::Miss => "Miss",
+            MoveClass::Blunder => "Blunder",
         }
     }
 
@@ -45,14 +180,30 @@ impl MoveClass {
             MoveClass::Brilliant => "!!",
             MoveClass::Great => "!",
             MoveClass::Best => "*",
-            MoveClass::Excellent => "+",
+            MoveClass::Excellent => "v",
             MoveClass::Good => "o",
             MoveClass::Book => "B",
-            MoveClass::Forced => "F",
+            MoveClass::Forced => "->",
             MoveClass::Inaccuracy => "?!",
             MoveClass::Mistake => "?",
             MoveClass::Miss => "X",
             MoveClass::Blunder => "??",
+        }
+    }
+
+    pub fn nag(self) -> &'static str {
+        match self {
+            MoveClass::Brilliant => "!!",
+            MoveClass::Great => "!",
+            MoveClass::Inaccuracy => "?!",
+            MoveClass::Mistake => "?",
+            MoveClass::Blunder => "??",
+            MoveClass::Best
+            | MoveClass::Excellent
+            | MoveClass::Good
+            | MoveClass::Book
+            | MoveClass::Forced
+            | MoveClass::Miss => "",
         }
     }
 
@@ -61,9 +212,9 @@ impl MoveClass {
             MoveClass::Brilliant => Color32::from_rgb(27, 172, 166),
             MoveClass::Great => Color32::from_rgb(92, 139, 176),
             MoveClass::Best => Color32::from_rgb(150, 188, 75),
-            MoveClass::Excellent => Color32::from_rgb(150, 188, 75),
+            MoveClass::Excellent => Color32::from_rgb(102, 168, 92),
             MoveClass::Good => Color32::from_rgb(138, 174, 108),
-            MoveClass::Book => Color32::from_rgb(168, 136, 101),
+            MoveClass::Book => Color32::from_rgb(60, 148, 237),
             MoveClass::Forced => Color32::from_rgb(150, 150, 150),
             MoveClass::Inaccuracy => Color32::from_rgb(247, 198, 49),
             MoveClass::Mistake => Color32::from_rgb(230, 145, 44),
@@ -75,6 +226,23 @@ impl MoveClass {
     pub fn is_bad(self) -> bool {
         matches!(self, MoveClass::Inaccuracy | MoveClass::Mistake | MoveClass::Miss | MoveClass::Blunder)
     }
+
+    pub fn from_label(s: &str) -> MoveClass {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "sacrifice" | "brilliant" => MoveClass::Brilliant,
+            "critical" | "great" => MoveClass::Great,
+            "top move" | "best" => MoveClass::Best,
+            "strong" | "excellent" => MoveClass::Excellent,
+            "solid" | "good" => MoveClass::Good,
+            "theory" | "book" => MoveClass::Book,
+            "only move" | "forced" => MoveClass::Forced,
+            "slip" | "inaccuracy" => MoveClass::Inaccuracy,
+            "error" | "mistake" => MoveClass::Mistake,
+            "missed" | "miss" => MoveClass::Miss,
+            "fatal" | "blunder" => MoveClass::Blunder,
+            _ => MoveClass::Good,
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -82,6 +250,9 @@ pub struct MoveEval {
     pub class: MoveClass,
     pub accuracy: f64,
     pub win_loss: f64,
+    pub ep_before: f64,
+    pub ep_after: f64,
+    pub ep_loss: f64,
     /// Gap between #1 and #2 engine move (in win% points) BEFORE this move.
     pub sharpness: f64,
     pub best_move: Option<Move>,
@@ -94,6 +265,9 @@ pub struct MoveEval {
 #[derive(Clone, Default)]
 pub struct SideStats {
     pub accuracy: f64,
+    pub opening_acc: Option<f64>,
+    pub middlegame_acc: Option<f64>,
+    pub endgame_acc: Option<f64>,
     pub acpl: f64,
     pub est_rating: u32,
     pub brilliant: usize,
@@ -137,6 +311,15 @@ impl GameReview {
 
     /// Recompute move classification and statistics from whatever positions have finished so far.
     pub fn recompute(&mut self, game: &GameRecord, book: &OpeningBook) {
+        self.recompute_with_config(game, book, &ClassificationConfig::default());
+    }
+
+    pub fn recompute_with_config(
+        &mut self,
+        game: &GameRecord,
+        book: &OpeningBook,
+        cfg: &ClassificationConfig,
+    ) {
         let (opening, last_book) = book.detect_game(&game.hashes);
         if let Some(op) = opening {
             self.opening_eco = Some(op.eco);
@@ -151,12 +334,44 @@ impl GameReview {
         let mut b_accs: Vec<(f64, f64)> = Vec::new();
         let mut w_cpl = Vec::new();
         let mut b_cpl = Vec::new();
+        let mut w_open = Vec::new();
+        let mut w_mid = Vec::new();
+        let mut w_end = Vec::new();
+        let mut b_open = Vec::new();
+        let mut b_mid = Vec::new();
+        let mut b_end = Vec::new();
+        let mut white_win_series: Vec<Option<f64>> = Vec::with_capacity(game.len() + 1);
+        for p in 0..=game.len() {
+            let wp = self
+                .positions
+                .get(p)
+                .and_then(|o| o.as_ref())
+                .and_then(|ls| ls.first())
+                .map(|l| {
+                    let wt = game.positions.get(p).map(|pos| pos.turn() == Color::White).unwrap_or(true);
+                    l.score.for_white(wt).win_percent()
+                });
+            white_win_series.push(wp);
+        }
+        let win_window = (game.len() / 10).clamp(2, 8);
         self.white = SideStats::default();
         self.black = SideStats::default();
-        let white_elo: u32 = game.elo(Color::White).and_then(|s| s.parse().ok()).unwrap_or(1200);
-        let black_elo: u32 = game.elo(Color::Black).and_then(|s| s.parse().ok()).unwrap_or(1200);
+        let white_elo: u32 = game.elo(Color::White).and_then(|s| s.parse().ok()).unwrap_or(1500);
+        let black_elo: u32 = game.elo(Color::Black).and_then(|s| s.parse().ok()).unwrap_or(1500);
+
+        let start_hash = hash_position(&Chess::default());
+        let mut in_book = game.hashes.first() == Some(&start_hash);
+        let mut last_stalemate_sac_ply: [Option<usize>; 2] = [None; 2];
+        let mut last_declined_sac: [Option<(usize, Square)>; 2] = [None; 2];
 
         for i in 0..game.len() {
+            let in_book_move = if in_book && i < 24 && book.is_book_position(game.hashes[i + 1]) {
+                true
+            } else {
+                in_book = false;
+                false
+            };
+
             let Some(before_lines) = self.positions.get(i).and_then(|o| o.as_ref()) else {
                 continue;
             };
@@ -171,56 +386,208 @@ impl GameReview {
             let played = &game.moves[i];
             let mover = pos_before.turn();
 
-            let win_before = best_line.score.win_percent();
-            // After our move it is the opponent's turn, so our win% is 100 - opp_win%.
-            let win_after = 100.0 - after_line.score.win_percent();
-            let loss = (win_before - win_after).max(0.0);
+            let delivered_mate = pos_after.is_checkmate() || matches!(after_line.score, Score::Mate(0));
+            let forces_mate = delivered_mate || matches!(after_line.score, Score::Mate(n) if n <= 0);
+            let alternate_equal_or_faster_mate = if let Score::Mate(m) = after_line.score {
+                m < 0
+                    && match best_line.score {
+                        Score::Mate(b) if b > 0 => (-m) < b,
+                        _ => true,
+                    }
+            } else {
+                false
+            };
+            let is_best_move = delivered_mate
+                || alternate_equal_or_faster_mate
+                || best_line.pv.first().is_some_and(|m| m == played);
 
-            let sharpness = if before_lines.len() >= 2 {
-                (win_before - before_lines[1].score.win_percent()).max(0.0)
+            let win_before = practical_win_percent(best_line.score);
+            // After our move it is the opponent's turn, so our win% is 100 - opp_win%.
+            let (win_after, loss) = if delivered_mate {
+                (100.0, 0.0)
+            } else if is_best_move {
+                let actual_after = 100.0 - practical_win_percent(after_line.score);
+                (win_before.max(actual_after), 0.0)
+            } else {
+                let mut raw_after = 100.0 - practical_win_percent(after_line.score);
+                if let Some(mb) = before_lines.iter().skip(1).find(|l| l.pv.first() == Some(played))
+                {
+                    if mb.depth >= after_line.depth {
+                        let mpv_after = practical_win_percent(mb.score);
+                        let w_mb = mb.depth.max(1) as f64;
+                        let w_af = after_line.depth.max(1) as f64;
+                        raw_after = (w_mb * mpv_after + w_af * raw_after) / (w_mb + w_af);
+                    }
+                }
+                (raw_after, (win_before - raw_after).max(0.0))
+            };
+
+            let has_multipv = before_lines.len() >= 2;
+            let sharpness = if has_multipv {
+                (win_before - practical_win_percent(before_lines[1].score)).max(0.0)
+            } else {
+                0.0
+            };
+            let ctx_sharpness = if is_best_move {
+                sharpness
+            } else if win_after > win_before + 0.5 {
+                (win_after - win_before).max(sharpness)
+            } else if before_lines.len() >= 3 && before_lines[1].pv.first() == Some(played) {
+                (win_after - practical_win_percent(before_lines[2].score)).max(0.0)
             } else {
                 0.0
             };
 
-            let is_best_move = best_line.pv.first().map(|m| m == played).unwrap_or(false);
-            let legal_count = pos_before.legal_moves().len();
+            let legal_before = pos_before.legal_moves();
+            let legal_after = pos_after.legal_moves();
+            let legal_count = legal_before.len();
 
-            let sacrifice = detect_sacrifice(pos_before, pos_after, played, &after_line.pv);
+            let sacrifice = detect_sacrifice_with_moves(
+                pos_before,
+                pos_after,
+                played,
+                &after_line.pv,
+                &legal_before,
+                &legal_after,
+            );
+            let sacrifice_motif = sacrifice.as_ref().and_then(|s| s.motif);
+            let leads_to_stalemate = sacrifice_leads_to_stalemate_with_moves(
+                pos_after,
+                played,
+                &after_line.pv,
+                &legal_after,
+            );
+            let side_idx = if mover == Color::White { 0 } else { 1 };
+            let material_diff_before = crate::engine::eval::material(pos_before.board(), mover)
+                - crate::engine::eval::material(pos_before.board(), mover.other());
+
+            let stalemate_sac_already_awarded =
+                last_stalemate_sac_ply[side_idx].is_some_and(|p| i <= p + 12);
+            let mut repeated_sac = false;
+            if let Some((prev_ply, prev_sq)) = last_declined_sac[side_idx] {
+                let opp_captured_prev = i > 0
+                    && game.moves[i - 1].capture().is_some()
+                    && game.moves[i - 1].to() == prev_sq;
+                if opp_captured_prev || i > prev_ply + 6 {
+                    last_declined_sac[side_idx] = None;
+                } else {
+                    let same_hanging_sq = sacrifice.as_ref().and_then(|s| s.sac_square) == Some(prev_sq);
+                    let moved_same_declined = i == prev_ply + 2 && played.from() == Some(prev_sq);
+                    if same_hanging_sq || moved_same_declined {
+                        repeated_sac = true;
+                    }
+                    if moved_same_declined {
+                        last_declined_sac[side_idx] = Some((i, played.to()));
+                    }
+                }
+            }
+
             let is_piece_sac = sacrifice
                 .as_ref()
-                .map(|s| s.role != Role::Pawn || sharpness >= 12.0)
+                .map(|s| {
+                    s.role != Role::Pawn
+                        || forces_mate
+                        || (ctx_sharpness >= 14.0
+                            && win_after >= 55.0
+                            && matches!(
+                                s.motif,
+                                Some(
+                                    SacrificeMotif::Clearance
+                                        | SacrificeMotif::Interference
+                                        | SacrificeMotif::Deflection
+                                        | SacrificeMotif::Decoy
+                                        | SacrificeMotif::DecoyFork
+                                )
+                            ))
+                })
                 .unwrap_or(false);
+            let is_indirect_sac = sacrifice.as_ref().is_some_and(|s| s.is_indirect);
+            let is_low_delta_exchange_sac = sacrifice
+                .as_ref()
+                .is_some_and(|s| s.is_exchange_sac && s.value_lost < 120);
+            let quiet_brilliant = if sacrifice.is_none() && !leads_to_stalemate {
+                detect_quiet_brilliant_with_moves(
+                    pos_before,
+                    pos_after,
+                    played,
+                    forces_mate,
+                    ctx_sharpness,
+                    &legal_after,
+                )
+            } else {
+                None
+            };
 
-            // Simple recapture on the same square opponent just captured on.
+            // Simple recapture on the same square opponent just captured on, excluding
+            // higher-value sacrifices onto a pawn/minor-piece recapture square.
+            let played_cap_val = played
+                .capture()
+                .map(|r| crate::engine::eval::PIECE_VALUE[crate::engine::eval::role_index(r)])
+                .unwrap_or(0);
+            let played_piece_val =
+                crate::engine::eval::PIECE_VALUE[crate::engine::eval::role_index(played.role())];
             let is_simple_recapture = i > 0
                 && game.moves[i - 1].capture().is_some()
                 && played.capture().is_some()
-                && played.to() == game.moves[i - 1].to();
+                && played.to() == game.moves[i - 1].to()
+                && played_cap_val >= played_piece_val - 100;
 
             let prev_loss = if i > 0 {
                 self.moves[i - 1].as_ref().map(|m| m.win_loss).unwrap_or(0.0)
             } else {
                 0.0
             };
-
-            let allows_mate = matches!(after_line.score, Score::Mate(n) if n > 0)
-                && !matches!(best_line.score, Score::Mate(n) if n < 0);
-            let missed_mate = matches!(best_line.score, Score::Mate(n) if n > 0)
-                && !matches!(after_line.score, Score::Mate(n) if n < 0);
+            let prev_was_bad = i > 0
+                && self.moves[i - 1]
+                    .as_ref()
+                    .map(|m| m.class.is_bad())
+                    .unwrap_or(false);
 
             let score_after_mover = after_line.score.negate().to_cp();
-            let opp_favored_after = allows_mate || score_after_mover <= -120 || win_after < 40.0;
-            let sac_has_payoff = matches!(after_line.score, Score::Mate(n) if n < 0)
-                || win_after >= 55.0
-                || (pos_after.is_check() && win_after >= 48.0);
+            let allows_mate = !delivered_mate
+                && !is_best_move
+                && matches!(after_line.score, Score::Mate(n) if n > 0)
+                && !matches!(best_line.score, Score::Mate(n) if n < 0);
+            let missed_mate = !is_best_move
+                && matches!(
+                    best_line.score,
+                    Score::Mate(n) if n > 0 && (n <= 6 || score_after_mover < 600)
+                )
+                && !forces_mate;
+
+            let opp_favored_after = allows_mate || score_after_mover <= -60 || win_after < 45.0;
+            let sac_has_payoff = forces_mate
+                || win_after >= 50.0
+                || (win_after >= 46.0 && ctx_sharpness >= 12.0)
+                || (win_before < 42.0 && win_after >= 46.0 && win_after >= win_before + 8.0);
             let player_elo = if mover == Color::White { white_elo } else { black_elo };
-            let is_book = book.is_book_position(game.hashes[i + 1]) || i < last_book;
+            let is_book = in_book_move && !delivered_mate;
 
             let best_move = best_line.pv.first().cloned();
             let best_san = best_move
                 .as_ref()
                 .map(|m| shakmaty::san::San::from_move(pos_before, m).to_string())
                 .unwrap_or_default();
+            let best_move_wins_material_or_tactic = if !is_best_move && loss > cfg.good_max_loss {
+                best_move.as_ref().is_some_and(|bm| {
+                    if bm.capture().is_some() {
+                        return true;
+                    }
+                    if sharpness >= 12.0 {
+                        return true;
+                    }
+                    let mut next = pos_before.clone();
+                    next.play_unchecked(bm);
+                    next.is_check()
+                })
+            } else {
+                false
+            };
+            let saves_forced_mate = sacrifice.is_some()
+                && !allows_mate
+                && !missed_mate
+                && (crate::engine::see::opp_had_mate_in_one(pos_before)
+                    || (has_multipv && matches!(before_lines[1].score, Score::Mate(n) if n < 0)));
 
             let ctx = MoveContext {
                 ply: i,
@@ -228,45 +595,92 @@ impl GameReview {
                 win_before,
                 win_after,
                 loss,
-                sharpness,
+                sharpness: ctx_sharpness,
                 is_best_move,
                 is_book,
                 is_simple_recapture,
                 is_check_after: pos_after.is_check(),
+                is_stalemate_after: pos_after.is_stalemate(),
+                leads_to_stalemate,
+                material_diff_before,
+                stalemate_sac_already_awarded,
+                has_multipv,
                 has_sacrifice: sacrifice.is_some(),
                 sacrifice_role: sacrifice.as_ref().map(|s| s.role),
+                sacrifice_motif,
+                quiet_brilliant,
                 is_piece_sac,
+                is_indirect_sac,
+                is_low_delta_exchange_sac,
+                repeated_sac,
                 sac_has_payoff,
+                forces_mate,
                 allows_mate,
                 missed_mate,
                 opp_favored_after,
                 prev_loss,
+                prev_was_bad,
+                best_move_wins_material_or_tactic,
+                saves_forced_mate,
                 player_elo,
             };
-            let (class, reason) = classify_move(&ctx, &best_san);
+            let (class, reason) = classify_move_with_config(&ctx, &best_san, cfg);
+            if class == MoveClass::Brilliant {
+                if leads_to_stalemate {
+                    last_stalemate_sac_ply[side_idx] = Some(i);
+                }
+                if let Some(sq) = sacrifice.as_ref().and_then(|s| s.sac_square) {
+                    last_declined_sac[side_idx] = Some((i, sq));
+                }
+            }
 
-            let cpl = (best_line.score.to_cp() - (-after_line.score.to_cp())).clamp(0, 1000) as f64;
-            let acc = if is_best_move {
+            let cpl = if delivered_mate || is_best_move {
+                0.0
+            } else {
+                let cb = best_line.score.to_cp().clamp(-600, 600);
+                let ca = score_after_mover.clamp(-600, 600);
+                (cb - ca).clamp(0, 400) as f64
+            };
+            let acc = if is_best_move || loss <= 0.05 {
                 100.0
             } else {
-                (103.1668 * (-0.04354 * loss).exp() - 3.1669).clamp(0.0, 100.0)
+                (103.1668 * (-cfg.acc_decay_k * loss).exp() - 3.1669).clamp(0.0, 100.0)
             };
 
             let clk_after = game.clocks.get(i).copied().flatten();
             let time_spent = game.time_spent(i);
             let under_time_pressure = clk_after.map(|c| c < 30.0).unwrap_or(false);
 
-            let weight = 1.0 + (sharpness / 15.0).min(2.0);
+            let vol = window_stddev(&white_win_series, i, win_window);
+            let weight = (0.5 + vol * 0.1 + sharpness / 20.0).clamp(0.5, 12.0);
+            let non_pk = (pos_before.board().occupied()
+                & !pos_before.board().pawns()
+                & !pos_before.board().kings())
+            .count();
             let stats = if mover == Color::White {
-                if class != MoveClass::Book {
+                if !matches!(class, MoveClass::Book | MoveClass::Forced) {
                     w_accs.push((acc, weight));
                     w_cpl.push(cpl);
+                    if non_pk <= 6 {
+                        w_end.push(acc);
+                    } else if i < 20 && non_pk >= 10 {
+                        w_open.push(acc);
+                    } else {
+                        w_mid.push(acc);
+                    }
                 }
                 &mut self.white
             } else {
-                if class != MoveClass::Book {
+                if !matches!(class, MoveClass::Book | MoveClass::Forced) {
                     b_accs.push((acc, weight));
                     b_cpl.push(cpl);
+                    if non_pk <= 6 {
+                        b_end.push(acc);
+                    } else if i < 20 && non_pk >= 10 {
+                        b_open.push(acc);
+                    } else {
+                        b_mid.push(acc);
+                    }
                 }
                 &mut self.black
             };
@@ -290,6 +704,9 @@ impl GameReview {
                 class,
                 accuracy: acc,
                 win_loss: loss,
+                ep_before: (win_before / 100.0).clamp(0.0, 1.0),
+                ep_after: (win_after / 100.0).clamp(0.0, 1.0),
+                ep_loss: (loss / 100.0).clamp(0.0, 1.0),
                 sharpness,
                 best_move,
                 best_san,
@@ -299,12 +716,18 @@ impl GameReview {
             });
         }
 
-        self.white.accuracy = combined_accuracy(&w_accs);
-        self.black.accuracy = combined_accuracy(&b_accs);
+        self.white.accuracy = combined_accuracy_with_config(&w_accs, cfg);
+        self.black.accuracy = combined_accuracy_with_config(&b_accs, cfg);
+        self.white.opening_acc = opt_avg(&w_open);
+        self.white.middlegame_acc = opt_avg(&w_mid);
+        self.white.endgame_acc = opt_avg(&w_end);
+        self.black.opening_acc = opt_avg(&b_open);
+        self.black.middlegame_acc = opt_avg(&b_mid);
+        self.black.endgame_acc = opt_avg(&b_end);
         self.white.acpl = avg(&w_cpl);
         self.black.acpl = avg(&b_cpl);
-        self.white.est_rating = estimate_rating(self.white.accuracy, self.white.acpl);
-        self.black.est_rating = estimate_rating(self.black.accuracy, self.black.acpl);
+        self.white.est_rating = estimate_rating_for_len(self.white.accuracy, self.white.acpl, w_accs.len());
+        self.black.est_rating = estimate_rating_for_len(self.black.accuracy, self.black.acpl, b_accs.len());
     }
 
     /// White-perspective score at ply `p` for the eval graph and eval bar.
@@ -315,30 +738,127 @@ impl GameReview {
     }
 }
 
+fn practical_win_percent(score: Score) -> f64 {
+    match score {
+        Score::Mate(0) => 0.0,
+        Score::Mate(n) if n > 0 => (100.0 - (n.min(20) as f64) * 0.1).max(98.0),
+        Score::Mate(n) => ((-n).min(20) as f64 * 0.1).min(2.0),
+        Score::Cp(c) => {
+            // Universal Lichess logistic curve (consistent across all ratings).
+            let k = 0.003_682_08;
+            let cp = c.clamp(-1000, 1000) as f64;
+            50.0 + 50.0 * (2.0 / (1.0 + (-k * cp).exp()) - 1.0)
+        }
+    }
+}
+
+#[cfg(test)]
 fn combined_accuracy(items: &[(f64, f64)]) -> f64 {
+    combined_accuracy_with_config(items, &ClassificationConfig::default())
+}
+
+fn combined_accuracy_with_config(items: &[(f64, f64)], cfg: &ClassificationConfig) -> f64 {
     if items.is_empty() {
         return 0.0;
     }
+    let floor = cfg.harmonic_floor.clamp(5.0, 40.0);
+    let w_ratio = cfg.acc_weighted_ratio.clamp(0.0, 1.0);
     let mut w_sum = 0.0;
     let mut v_sum = 0.0;
     let mut h_denom = 0.0;
     for &(acc, w) in items {
-        let clamped = acc.max(1.0);
+        let clamped = acc.max(floor);
         w_sum += w;
         v_sum += acc * w;
         h_denom += 1.0 / clamped;
     }
     let weighted = v_sum / w_sum.max(1e-6);
     let harmonic = (items.len() as f64) / h_denom.max(1e-6);
-    (weighted * 0.75 + harmonic * 0.25).clamp(0.0, 100.0)
+    (weighted * w_ratio + harmonic * (1.0 - w_ratio)).clamp(0.0, 100.0)
+}
+
+fn window_stddev(series: &[Option<f64>], idx: usize, window: usize) -> f64 {
+    if series.len() < 2 {
+        return 0.0;
+    }
+    let half = window / 2;
+    let start = idx.saturating_sub(half);
+    let end = (idx + window - half + 1).min(series.len());
+    let mut count = 0usize;
+    let mut sum = 0.0;
+    for v in series[start..end].iter().copied().flatten() {
+        count += 1;
+        sum += v;
+    }
+    if count < 2 {
+        return 0.0;
+    }
+    let mean = sum / count as f64;
+    let var = series[start..end]
+        .iter()
+        .copied()
+        .flatten()
+        .map(|v| (v - mean) * (v - mean))
+        .sum::<f64>()
+        / count as f64;
+    var.sqrt()
+}
+
+fn opt_avg(v: &[f64]) -> Option<f64> {
+    if v.is_empty() {
+        None
+    } else {
+        Some(avg(v))
+    }
+}
+
+fn estimate_rating_for_len(accuracy: f64, acpl: f64, scored_moves: usize) -> u32 {
+    let raw = estimate_rating(accuracy, acpl);
+    if raw == 0 || scored_moves == 0 || scored_moves >= 15 {
+        return raw;
+    }
+    // Dampen extreme ratings on very short games (< 15 scored moves).
+    let t = (scored_moves as f64 / 15.0).clamp(0.25, 1.0);
+    let anchor = 1500.0;
+    (anchor + (raw as f64 - anchor) * t).clamp(400.0, 2900.0).round() as u32
 }
 
 fn estimate_rating(accuracy: f64, acpl: f64) -> u32 {
     if accuracy <= 0.0 {
         return 0;
     }
-    let r = (accuracy * 24.0) + (800.0 - acpl * 3.5).max(0.0) - 400.0;
-    r.clamp(400.0, 2900.0).round() as u32
+    let acc = accuracy.clamp(0.0, 100.0);
+    // Smooth piecewise-linear calibration anchored to standard chess accuracy-to-Elo benchmarks:
+    // ~50% -> 700, ~70% -> 1250, ~80% -> 1650, ~90% -> 2150, ~96% -> 2550, ~99% -> 2850.
+    const KNOTS: [(f64, f64); 9] = [
+        (0.0, 400.0),
+        (35.0, 500.0),
+        (50.0, 700.0),
+        (70.0, 1250.0),
+        (80.0, 1650.0),
+        (90.0, 2150.0),
+        (96.0, 2550.0),
+        (99.0, 2850.0),
+        (100.0, 2900.0),
+    ];
+    let mut base = 2900.0;
+    for w in KNOTS.windows(2) {
+        let (x0, y0) = w[0];
+        let (x1, y1) = w[1];
+        if acc <= x1 {
+            let t = ((acc - x0) / (x1 - x0)).clamp(0.0, 1.0);
+            base = y0 + t * (y1 - y0);
+            break;
+        }
+    }
+    // Blend cleanly with ACPL deviation relative to expected ACPL at this accuracy level.
+    let expected_acpl = (100.0 - acc) * 2.1;
+    let acpl_adj = if acpl > expected_acpl {
+        -((acpl - expected_acpl) * 1.6).min(200.0)
+    } else {
+        ((expected_acpl - acpl) * 0.6).min(45.0)
+    };
+    (base + acpl_adj).clamp(400.0, 2900.0).round() as u32
 }
 
 fn avg(v: &[f64]) -> f64 {
@@ -372,108 +892,395 @@ pub struct MoveContext {
     pub is_book: bool,
     pub is_simple_recapture: bool,
     pub is_check_after: bool,
+    pub is_stalemate_after: bool,
+    pub leads_to_stalemate: bool,
+    pub material_diff_before: i32,
+    pub stalemate_sac_already_awarded: bool,
+    pub has_multipv: bool,
     pub has_sacrifice: bool,
     pub sacrifice_role: Option<Role>,
+    pub sacrifice_motif: Option<SacrificeMotif>,
+    pub quiet_brilliant: Option<SacrificeMotif>,
     pub is_piece_sac: bool,
+    pub is_indirect_sac: bool,
+    pub is_low_delta_exchange_sac: bool,
+    pub repeated_sac: bool,
     pub sac_has_payoff: bool,
+    pub forces_mate: bool,
     pub allows_mate: bool,
     pub missed_mate: bool,
     pub opp_favored_after: bool,
     pub prev_loss: f64,
+    pub prev_was_bad: bool,
+    pub best_move_wins_material_or_tactic: bool,
+    pub saves_forced_mate: bool,
+    /// Stored for context/analytics only; move classification is intentionally objective
+    /// and Elo-agnostic (matching Chesskit rather than Chess.com's rating-based boost).
     pub player_elo: u32,
 }
 
 /// Evaluates every MoveClass in strict priority order where all conditions of a class must hold.
 pub fn classify_move(ctx: &MoveContext, best_san: &str) -> (MoveClass, String) {
+    classify_move_with_config(ctx, best_san, &ClassificationConfig::default())
+}
+
+pub fn classify_move_with_config(
+    ctx: &MoveContext,
+    best_san: &str,
+    cfg: &ClassificationConfig,
+) -> (MoveClass, String) {
     // 1. Forced (Only Move)
     if ctx.legal_count == 1 {
         return (MoveClass::Forced, "Only legal move available".to_string());
     }
 
     // 2. Book (Theory)
-    if ctx.is_book && ctx.loss <= 3.0 && !ctx.allows_mate {
+    if ctx.is_book && ctx.loss <= cfg.book_max_loss && !ctx.allows_mate && !ctx.missed_mate {
         return (MoveClass::Book, "Standard opening book theory".to_string());
     }
 
-    // 3. Brilliant (Sacrifice)
-    let sac_allowed_for_elo = ctx.player_elo < 2000 || ctx.sharpness >= 14.0;
-    if (ctx.is_best_move || ctx.loss <= 0.8)
+    let second_best_win = if ctx.has_multipv {
+        (ctx.win_before - ctx.sharpness).max(0.0)
+    } else {
+        ctx.win_before
+    };
+
+    // 2b. Defensive sacrifice saving an immediate forced mate -> always Best (never Brilliant/Great).
+    if ctx.saves_forced_mate
         && ctx.is_piece_sac
-        && ctx.sac_has_payoff
-        && sac_allowed_for_elo
+        && (ctx.is_best_move || ctx.loss <= cfg.best_max_loss)
         && !ctx.allows_mate
         && !ctx.missed_mate
-        && ctx.win_before >= 35.0
-        && ctx.win_before <= 88.0
-        && (ctx.sharpness >= 8.0 || ctx.is_check_after)
     {
-        let rname = ctx.sacrifice_role.map(role_label).unwrap_or("Piece");
         return (
-            MoveClass::Brilliant,
-            format!("{rname} sacrifice maintaining strong advantage"),
+            MoveClass::Best,
+            "Sacrifice saving forced mate".to_string(),
         );
     }
 
-    // 4. Great (Critical)
-    if (ctx.is_best_move || ctx.loss <= 0.3)
-        && ctx.sharpness >= 14.0
-        && ctx.win_before >= 30.0
-        && ctx.win_before <= 90.0
+    // 3. Brilliant (Sacrifice) — strict real sacrifices only, independent of player Elo
+    let eval_held_or_close = ctx.is_best_move || ctx.loss <= cfg.brilliant_max_loss;
+    let suppress_repeated_stalemate =
+        ctx.stalemate_sac_already_awarded && ctx.leads_to_stalemate;
+
+    // 3a. Stalemate sacrifice saving a losing position (requires uniqueness; allows Queen recapture).
+    let is_losing_for_stalemate =
+        ctx.win_before <= 32.0 || (ctx.material_diff_before <= -300 && ctx.win_before <= 55.0);
+    let stalemate_sharp_ok = !ctx.has_multipv
+        || (if ctx.win_before > 32.0 {
+            ctx.sharpness >= 15.0
+        } else {
+            ctx.sharpness >= 12.0
+        });
+    if !suppress_repeated_stalemate
+        && !ctx.repeated_sac
+        && ctx.leads_to_stalemate
+        && is_losing_for_stalemate
+        && stalemate_sharp_ok
+        && (ctx.has_sacrifice || ctx.is_stalemate_after)
+        && ctx.win_after >= 45.0
+        && ctx.win_after <= 58.0
+        && eval_held_or_close
+        && !ctx.allows_mate
+        && !ctx.missed_mate
+    {
+        return (
+            MoveClass::Brilliant,
+            "Stalemate sacrifice saving a lost position".to_string(),
+        );
+    }
+
+    let valid_pre_state = ctx.win_before >= 28.0
+        || (ctx.win_after >= 46.0 && ctx.win_after >= ctx.win_before + 10.0);
+    let not_trivially_won_for_sac = if ctx.has_multipv {
+        second_best_win <= 85.0
+            || (ctx.forces_mate && second_best_win <= 90.0 && ctx.sharpness >= 8.0)
+    } else {
+        ctx.win_before <= 86.0 || (ctx.is_best_move && ctx.forces_mate && ctx.win_before <= 92.0)
+    };
+    let maintains_non_losing = ctx.forces_mate || (!ctx.opp_favored_after && ctx.win_after >= 46.0);
+    let sac_valid_payoff = ctx.sac_has_payoff;
+    let base_sharp = cfg.brilliant_min_sharpness.max(4.0);
+    let min_sharp = if ctx.ply < 8 && !ctx.forces_mate {
+        base_sharp + 4.0
+    } else {
+        base_sharp
+    };
+    let required_sharp = if ctx.is_low_delta_exchange_sac {
+        min_sharp.max(10.0)
+    } else {
+        min_sharp
+    };
+    let clearly_unique_or_forcing = if !ctx.has_multipv {
+        true
+    } else {
+        ctx.sharpness >= required_sharp
+            || (ctx.forces_mate && ctx.sharpness >= (required_sharp * 0.75).max(6.0))
+            || (ctx.is_check_after
+                && ctx.sharpness >= (required_sharp * 0.65).max(5.0)
+                && !ctx.is_low_delta_exchange_sac)
+    };
+    if !suppress_repeated_stalemate
+        && !ctx.repeated_sac
+        && eval_held_or_close
+        && ctx.is_piece_sac
+        && sac_valid_payoff
+        && !ctx.allows_mate
+        && !ctx.missed_mate
+        && (!ctx.is_simple_recapture || ctx.is_indirect_sac)
+        && valid_pre_state
+        && maintains_non_losing
+        && not_trivially_won_for_sac
+        && clearly_unique_or_forcing
+    {
+        let rname = ctx.sacrifice_role.map(role_label).unwrap_or("Piece");
+        let base_reason = if ctx.forces_mate {
+            format!("{rname} sacrifice leading to forced mate")
+        } else if ctx.win_before < 46.0 {
+            format!("{rname} sacrifice saving the position")
+        } else if ctx.win_after >= 60.0 {
+            format!("{rname} sacrifice maintaining winning attack")
+        } else if ctx.is_check_after {
+            format!("Forcing {rname} sacrifice with check")
+        } else {
+            format!("{rname} sacrifice maintaining strong advantage")
+        };
+        let reason = match ctx.sacrifice_motif {
+            Some(SacrificeMotif::PawnSacrifice) | None => base_reason,
+            Some(m) => format!("{base_reason} ({})", m.label()),
+        };
+        return (MoveClass::Brilliant, reason);
+    }
+
+    // 3b. Quiet Brilliant — trapped attacked enemy Queen/Rook, uniquely forcing quiet mating move,
+    //     underpromotion, or poisoned pinned-recapturer pseudo-sacrifice.
+    if let Some(qmotif) = ctx.quiet_brilliant {
+        let motif_ok = match qmotif {
+            SacrificeMotif::QuietMate => ctx.forces_mate && ctx.sharpness >= 18.0,
+            SacrificeMotif::TrappedPiece => ctx.sharpness >= 10.0,
+            SacrificeMotif::Underpromotion => ctx.sharpness >= 12.0,
+            SacrificeMotif::PoisonedPiece
+            | SacrificeMotif::Deflection
+            | SacrificeMotif::Decoy
+            | SacrificeMotif::DecoyFork
+            | SacrificeMotif::Interference
+            | SacrificeMotif::Clearance
+            | SacrificeMotif::PawnSacrifice
+            | SacrificeMotif::StalemateSacrifice => false,
+        };
+        let quiet_not_trivially_won = if ctx.has_multipv {
+            second_best_win <= 82.0
+        } else {
+            ctx.win_before <= 86.0
+        };
+        let quiet_win_after_ok = ctx.win_after >= 50.0
+            || (qmotif == SacrificeMotif::Underpromotion
+                && ctx.win_after >= 46.0
+                && ctx.win_before <= 40.0);
+        if !suppress_repeated_stalemate
+            && !ctx.repeated_sac
+            && motif_ok
+            && (ctx.is_best_move || ctx.loss <= cfg.best_max_loss)
+            && !ctx.allows_mate
+            && !ctx.missed_mate
+            && !ctx.is_simple_recapture
+            && valid_pre_state
+            && quiet_win_after_ok
+            && quiet_not_trivially_won
+        {
+            return (
+                MoveClass::Brilliant,
+                format!("{} securing decisive advantage", qmotif.label()),
+            );
+        }
+    }
+
+    // 4. Great (Critical) — tightened so only genuinely unique/decisive moves qualify.
+    let not_trivially_won_for_great = ctx.has_multipv && second_best_win <= 82.0;
+    let punishing_opp_error =
+        ctx.prev_loss >= 25.0 && ctx.sharpness >= 22.0 && ctx.win_after >= 65.0;
+    if (ctx.is_best_move || ctx.loss <= cfg.best_max_loss)
+        && (ctx.sharpness >= cfg.great_min_sharpness || punishing_opp_error)
+        && ctx.win_before >= 25.0
+        && not_trivially_won_for_great
         && !ctx.is_simple_recapture
         && !ctx.allows_mate
         && !ctx.missed_mate
     {
-        return (
-            MoveClass::Great,
-            format!("Only move to keep control (alternatives drop {:.0}%)", ctx.sharpness),
-        );
+        let reason = if ctx.forces_mate {
+            "Only move forcing checkmate".to_string()
+        } else if punishing_opp_error && ctx.sharpness < cfg.great_min_sharpness {
+            format!("Punished opponent error (alternatives drop {:.0}%)", ctx.sharpness)
+        } else {
+            format!("Only move to keep control (alternatives drop {:.0}%)", ctx.sharpness)
+        };
+        return (MoveClass::Great, reason);
     }
 
     // 5. Best (Top Move)
-    if (ctx.is_best_move || ctx.loss <= 0.25) && !ctx.allows_mate {
+    if (ctx.is_best_move || ctx.loss <= cfg.best_max_loss) && !ctx.allows_mate && !ctx.missed_mate {
         return (MoveClass::Best, "Engine's top choice".to_string());
     }
 
     // 6. Excellent (Strong)
-    if ctx.loss <= 1.2 && !ctx.allows_mate && !ctx.missed_mate {
+    if ctx.loss <= cfg.excellent_max_loss && !ctx.allows_mate && !ctx.missed_mate {
         return (MoveClass::Excellent, format!("Strong move (loss {:.1}%)", ctx.loss));
     }
 
     // 7. Good (Solid)
-    if ctx.loss <= 3.5 && !ctx.allows_mate && !ctx.missed_mate {
+    if ctx.loss <= cfg.good_max_loss && !ctx.allows_mate && !ctx.missed_mate {
         return (MoveClass::Good, format!("Solid move (loss {:.1}%)", ctx.loss));
     }
 
-    // 8. Blunder (Fatal) - never in the very first 2 moves (ply < 4)
-    let lost_piece_unjustified = ctx.has_sacrifice && ctx.opp_favored_after && ctx.loss > 14.0;
-    if ctx.ply >= 4 && (ctx.allows_mate || lost_piece_unjustified) {
-        let msg = if ctx.allows_mate {
-            format!("Allows forced mate; {best_san} was required")
-        } else {
-            format!("Blunder dropping {:.0}% win chance; best was {best_san}", ctx.loss)
-        };
-        return (MoveClass::Blunder, msg);
+    // 8a. Blunder (Fatal) — stalemating a winning position or allowing forced mate (unless already dead-lost)
+    if ctx.is_stalemate_after && ctx.win_before >= 70.0 && !ctx.is_best_move {
+        return (
+            MoveClass::Blunder,
+            format!("Stalemate blunder; {best_san} was winning"),
+        );
+    }
+    if ctx.allows_mate && ctx.win_before > 12.0 {
+        return (
+            MoveClass::Blunder,
+            format!("Allows forced mate; {best_san} was required"),
+        );
     }
 
-    // 9. Miss (Missed opportunity after opponent error)
-    if ctx.prev_loss >= 12.0 && ctx.win_before >= 65.0 && ctx.win_after >= 45.0 && ctx.loss > 3.5 {
+    // Crushing-position guard: if still completely winning (win_after >= crushing_guard_win),
+    // NEVER classify as Blunder; cap at Inaccuracy (or Mistake if missed forced mate).
+    if ctx.win_after >= cfg.crushing_guard_win {
+        if ctx.missed_mate {
+            return (
+                MoveClass::Mistake,
+                format!("Missed forced mate with {best_san} (still winning)"),
+            );
+        }
+        return (
+            MoveClass::Inaccuracy,
+            format!("Slight inaccuracy in winning position; better was {best_san}"),
+        );
+    }
+
+    // Still-clearly-ahead guard (ahead_guard_win <= win_after < crushing_guard_win): never Blunder.
+    if ctx.win_after >= cfg.ahead_guard_win {
+        if !ctx.missed_mate
+            && ctx.prev_was_bad
+            && ctx.prev_loss >= cfg.miss_min_prev_loss
+            && ctx.loss >= cfg.inaccuracy_max_loss
+        {
+            return (
+                MoveClass::Miss,
+                format!("Missed opponent error (win% drop {:.1}%); best was {best_san}", ctx.loss),
+            );
+        }
+        if ctx.missed_mate {
+            return (
+                MoveClass::Miss,
+                format!("Missed forced mate with {best_san}"),
+            );
+        }
+        if ctx.loss <= cfg.inaccuracy_max_loss {
+            return (
+                MoveClass::Inaccuracy,
+                format!("Slight inaccuracy in winning position; better was {best_san}"),
+            );
+        }
+        return (
+            MoveClass::Mistake,
+            format!("Inaccurate conversion in winning position; {best_san} was cleaner"),
+        );
+    }
+
+    // Already-lost guard (win_before <= lost_guard_win): never Blunder.
+    if ctx.win_before <= cfg.lost_guard_win {
+        if ctx.win_before <= 12.0 || ctx.loss <= cfg.inaccuracy_max_loss {
+            return (
+                MoveClass::Inaccuracy,
+                format!("Slight inaccuracy in difficult position; better was {best_san}"),
+            );
+        }
+        return (
+            MoveClass::Mistake,
+            format!("Mistake in difficult position; {best_san} offered more resistance"),
+        );
+    }
+
+    let effective_blunder_loss = if ctx.win_before <= 34.0 {
+        cfg.blunder_min_loss + 3.0
+    } else {
+        cfg.blunder_min_loss
+    };
+
+    // 8b. Blunder — blew forced mate into a drawn or losing position
+    if ctx.missed_mate && ctx.win_after <= 55.0 {
+        return (
+            MoveClass::Blunder,
+            format!("Blunder: missed forced mate with {best_san}"),
+        );
+    }
+
+    // 8c. Blunder — piece-hanging blunder (exclude pawn sacrifices)
+    let sac_blunder_loss = (effective_blunder_loss * 0.88).max(cfg.inaccuracy_max_loss + 4.0);
+    if ctx.is_piece_sac
+        && ctx.sacrifice_role != Some(Role::Pawn)
+        && ctx.win_before >= 35.0
+        && ctx.loss >= sac_blunder_loss
+        && ctx.win_after < 45.0
+    {
+        return (
+            MoveClass::Blunder,
+            format!("Blunder losing material (win% drop {:.0}%); best was {best_san}", ctx.loss),
+        );
+    }
+
+    // 9. Miss (Missed forced mate staying clearly better, missed opponent error,
+    //    or missed clear capture/tactical opportunity)
+    if ctx.missed_mate && ctx.win_after > 55.0 {
+        return (
+            MoveClass::Miss,
+            format!("Missed forced mate with {best_san}"),
+        );
+    }
+    let pre_opp_err_win = (ctx.win_before - ctx.prev_loss).max(0.0);
+    if ctx.prev_was_bad
+        && ctx.prev_loss >= cfg.miss_min_prev_loss
+        && ctx.win_before >= 52.0
+        && (ctx.win_after >= 35.0 || ctx.win_after + 6.0 >= pre_opp_err_win)
+        && !(ctx.is_piece_sac
+            && ctx.sacrifice_role != Some(Role::Pawn)
+            && ctx.win_after + 8.0 < pre_opp_err_win)
+        && ctx.loss >= cfg.inaccuracy_max_loss
+    {
         return (
             MoveClass::Miss,
             format!("Missed opponent error (win% drop {:.1}%); best was {best_san}", ctx.loss),
         );
     }
+    if ctx.best_move_wins_material_or_tactic
+        && ctx.loss > cfg.good_max_loss
+        && ctx.win_before >= 48.0
+        && !ctx.missed_mate
+        && !(ctx.is_piece_sac && ctx.sacrifice_role != Some(Role::Pawn))
+    {
+        return (
+            MoveClass::Miss,
+            format!("Missed tactical/material chance; {best_san} was winning"),
+        );
+    }
 
-    // 10. Inaccuracy (Slip)
-    if (ctx.ply < 4 && ctx.loss > 3.5) || (ctx.loss > 3.5 && ctx.loss <= 7.0 && !ctx.missed_mate) {
+    // 10. Inaccuracy — slight eval drop
+    if ctx.loss > cfg.good_max_loss && ctx.loss <= cfg.inaccuracy_max_loss && !ctx.missed_mate {
         return (
             MoveClass::Inaccuracy,
             format!("Slight inaccuracy; better was {best_san}"),
         );
     }
 
-    // 11. Mistake (Error)
+    // 11. Mistake (Error) — positional/eval damage without hanging a piece
     let msg = if ctx.missed_mate {
         format!("Missed forced mate with {best_san}")
+    } else if ctx.loss >= effective_blunder_loss {
+        format!("Mistake hurting position (win% drop {:.0}%); {best_san} was much stronger", ctx.loss)
     } else {
         format!("Mistake; {best_san} was much stronger")
     };
@@ -483,6 +1290,10 @@ pub fn classify_move(ctx: &MoveContext, best_san: &str) -> (MoveClass, String) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::GameSource;
+    use crate::pgn::parse_pgn;
+    use shakmaty::san::San;
+    use std::path::PathBuf;
 
     fn base_ctx() -> MoveContext {
         MoveContext {
@@ -496,79 +1307,608 @@ mod tests {
             is_book: false,
             is_simple_recapture: false,
             is_check_after: false,
+            is_stalemate_after: false,
+            leads_to_stalemate: false,
+            material_diff_before: 0,
+            stalemate_sac_already_awarded: false,
+            has_multipv: true,
             has_sacrifice: false,
             sacrifice_role: None,
+            sacrifice_motif: None,
+            quiet_brilliant: None,
             is_piece_sac: false,
+            is_indirect_sac: false,
+            is_low_delta_exchange_sac: false,
+            repeated_sac: false,
             sac_has_payoff: false,
+            forces_mate: false,
             allows_mate: false,
             missed_mate: false,
             opp_favored_after: false,
             prev_loss: 0.0,
+            prev_was_bad: false,
+            best_move_wins_material_or_tactic: false,
+            saves_forced_mate: false,
             player_elo: 1400,
         }
     }
 
     #[test]
     fn classify_all_move_states() {
+        // 1. Forced
         let mut c = base_ctx();
         c.legal_count = 1;
         assert_eq!(classify_move(&c, "Kh1").0, MoveClass::Forced);
 
+        // 2. Book (up to 6.5% loss allowed for gambits/theory)
         let mut c = base_ctx();
         c.is_book = true;
-        c.loss = 2.0;
-        assert_eq!(classify_move(&c, "e4").0, MoveClass::Book);
+        c.loss = 5.5;
+        assert_eq!(classify_move(&c, "f4").0, MoveClass::Book);
 
+        // 3. Brilliant (works at ANY Elo, including 2600 GM!)
         let mut c = base_ctx();
+        c.player_elo = 2600;
         c.is_best_move = true;
         c.is_piece_sac = true;
         c.sacrifice_role = Some(Role::Knight);
         c.sac_has_payoff = true;
-        c.sharpness = 16.0;
-        assert_eq!(classify_move(&c, "Nxf7+").0, MoveClass::Brilliant);
+        c.win_after = 65.0;
+        c.sharpness = 10.0;
+        let (cls, reason) = classify_move(&c, "Nxf7+");
+        assert_eq!(cls, MoveClass::Brilliant);
+        assert!(reason.contains("Knight sacrifice"));
 
+        // 4. Great
         let mut c = base_ctx();
         c.is_best_move = true;
         c.sharpness = 18.0;
         assert_eq!(classify_move(&c, "Qd5").0, MoveClass::Great);
 
+        // 5. Best
         let mut c = base_ctx();
         c.is_best_move = true;
         assert_eq!(classify_move(&c, "Nf3").0, MoveClass::Best);
 
+        // 6. Excellent
         let mut c = base_ctx();
-        c.loss = 0.8;
+        c.loss = 1.5;
         assert_eq!(classify_move(&c, "Be2").0, MoveClass::Excellent);
 
+        // 7. Good
         let mut c = base_ctx();
-        c.loss = 2.5;
+        c.loss = 4.0;
         assert_eq!(classify_move(&c, "O-O").0, MoveClass::Good);
 
-        let mut c = base_ctx();
-        c.loss = 22.0;
-        c.allows_mate = true;
-        assert_eq!(classify_move(&c, "h3").0, MoveClass::Blunder);
-
+        // 8. Blunder (allows mate even at ply < 4, e.g. Fool's Mate 2. g4??)
         let mut c = base_ctx();
         c.ply = 2;
-        c.loss = 18.0;
-        c.has_sacrifice = true;
-        c.opp_favored_after = true;
-        assert_eq!(classify_move(&c, "Nf3").0, MoveClass::Inaccuracy);
+        c.is_book = true;
+        c.loss = 48.0;
+        c.win_after = 0.0;
+        c.allows_mate = true;
+        assert_eq!(classify_move(&c, "d4").0, MoveClass::Blunder);
 
+        // 8b. Positional drop without hanging a piece -> Mistake (NOT Blunder)
         let mut c = base_ctx();
+        c.win_before = 55.0;
+        c.win_after = 29.0;
+        c.loss = 26.0;
+        c.has_sacrifice = false;
+        assert_eq!(classify_move(&c, "c5").0, MoveClass::Mistake);
+
+        // 8b2. Missed capture/tactic without hanging a piece -> Miss
+        let mut c = base_ctx();
+        c.win_before = 60.0;
+        c.win_after = 48.0;
+        c.loss = 12.0;
+        c.best_move_wins_material_or_tactic = true;
+        assert_eq!(classify_move(&c, "Qxe5").0, MoveClass::Miss);
+
+        // 8c. Unjustified hanging piece (is_piece_sac && win_before >= 28 && loss >= sac_blunder_loss && win_after < 45%)
+        let mut c = base_ctx();
+        c.win_before = 58.0;
+        c.win_after = 35.0;
+        c.loss = 23.0;
+        c.has_sacrifice = true;
+        c.is_piece_sac = true;
+        assert_eq!(classify_move(&c, "Nf3").0, MoveClass::Blunder);
+
+        // 9. Miss (after opponent bad move, still playable in [35%, 62%))
+        let mut c = base_ctx();
+        c.prev_was_bad = true;
         c.prev_loss = 16.0;
         c.win_before = 72.0;
         c.win_after = 55.0;
         c.loss = 17.0;
         assert_eq!(classify_move(&c, "Qxd7").0, MoveClass::Miss);
 
+        // 10. Inaccuracy
         let mut c = base_ctx();
-        c.loss = 5.5;
+        c.loss = 7.5;
         assert_eq!(classify_move(&c, "Re1").0, MoveClass::Inaccuracy);
 
+        // 11. Mistake
         let mut c = base_ctx();
-        c.loss = 10.0;
+        c.loss = 14.0;
         assert_eq!(classify_move(&c, "Rad1").0, MoveClass::Mistake);
+    }
+
+    #[test]
+    fn defensive_and_mating_brilliant_sacrifices() {
+        // Defensive saving sacrifice from a worse position (win_before = 30 -> win_after = 48)
+        let mut c = base_ctx();
+        c.is_best_move = true;
+        c.is_piece_sac = true;
+        c.sacrifice_role = Some(Role::Rook);
+        c.sac_has_payoff = true;
+        c.win_before = 30.0;
+        c.win_after = 48.0;
+        c.sharpness = 18.0;
+        let (cls, reason) = classify_move(&c, "Rxf3+");
+        assert_eq!(cls, MoveClass::Brilliant);
+        assert!(reason.contains("Rook sacrifice saving the position"), "got: {reason}");
+
+        // Forced-mate sacrifice when alternative isn't already crushing
+        let mut c = base_ctx();
+        c.is_best_move = true;
+        c.is_piece_sac = true;
+        c.sacrifice_role = Some(Role::Bishop);
+        c.sac_has_payoff = true;
+        c.forces_mate = true;
+        c.win_before = 100.0;
+        c.win_after = 100.0;
+        c.sharpness = 45.0;
+        let (cls, reason) = classify_move(&c, "Bxh7+");
+        assert_eq!(cls, MoveClass::Brilliant);
+        assert!(reason.contains("Bishop sacrifice leading to forced mate"), "got: {reason}");
+    }
+
+    #[test]
+    fn quiet_brilliant_and_motif_labels_in_classification() {
+        // Sacrifice with Deflection motif includes motif name in reason.
+        let mut c = base_ctx();
+        c.is_best_move = true;
+        c.is_piece_sac = true;
+        c.sacrifice_role = Some(Role::Queen);
+        c.sacrifice_motif = Some(SacrificeMotif::Deflection);
+        c.sac_has_payoff = true;
+        c.forces_mate = true;
+        c.win_after = 100.0;
+        c.sharpness = 40.0;
+        let (cls, reason) = classify_move(&c, "Qb8+");
+        assert_eq!(cls, MoveClass::Brilliant);
+        assert!(reason.contains("Deflection"), "got: {reason}");
+
+        // Quiet mating attack with high sharpness classifies as Brilliant.
+        let mut q = base_ctx();
+        q.is_best_move = true;
+        q.quiet_brilliant = Some(SacrificeMotif::QuietMate);
+        q.forces_mate = true;
+        q.win_before = 85.0;
+        q.win_after = 100.0;
+        q.sharpness = 30.0;
+        let (cls, reason) = classify_move(&q, "Qg6");
+        assert_eq!(cls, MoveClass::Brilliant);
+        assert!(reason.contains("Quiet mating attack"), "got: {reason}");
+
+        // Quiet trapped piece classifies as Brilliant when sharp and not trivially won.
+        let mut t = base_ctx();
+        t.is_best_move = true;
+        t.quiet_brilliant = Some(SacrificeMotif::TrappedPiece);
+        t.win_before = 58.0;
+        t.win_after = 82.0;
+        t.sharpness = 22.0;
+        let (cls, reason) = classify_move(&t, "Bf1");
+        assert_eq!(cls, MoveClass::Brilliant);
+        assert!(reason.contains("Trapped piece"), "got: {reason}");
+    }
+
+    #[test]
+    fn stalemate_sacrifice_awards_brilliant_only_once() {
+        // First stalemate sacrifice in a losing position -> Brilliant.
+        let mut c = base_ctx();
+        c.is_best_move = true;
+        c.has_sacrifice = true;
+        c.is_piece_sac = true;
+        c.sacrifice_role = Some(Role::Rook);
+        c.leads_to_stalemate = true;
+        c.material_diff_before = -500;
+        c.win_before = 20.0;
+        c.win_after = 50.0;
+        c.sharpness = 25.0;
+        c.stalemate_sac_already_awarded = false;
+        let (cls, reason) = classify_move(&c, "Rg7");
+        assert_eq!(cls, MoveClass::Brilliant);
+        assert!(reason.contains("Stalemate sacrifice"), "got: {reason}");
+
+        // Second repeated stalemate sacrifice after opponent declined -> NOT Brilliant.
+        c.win_before = 50.0;
+        c.stalemate_sac_already_awarded = true;
+        let (cls2, _) = classify_move(&c, "Rg6");
+        assert_ne!(cls2, MoveClass::Brilliant, "Repeated stalemate sacrifice must not be Brilliant");
+
+        // Winning/equal position (not losing, not down material) -> NOT Stalemate sacrifice.
+        let mut w = base_ctx();
+        w.is_best_move = true;
+        w.has_sacrifice = true;
+        w.leads_to_stalemate = true;
+        w.material_diff_before = 0;
+        w.win_before = 50.0;
+        w.win_after = 50.0;
+        w.stalemate_sac_already_awarded = false;
+        let (cls3, reason3) = classify_move(&w, "Rg7");
+        assert_ne!(cls3, MoveClass::Brilliant, "Non-losing stalemate sac must not be Brilliant: {reason3}");
+    }
+
+    #[test]
+    fn missed_mate_miss_vs_blunder_and_crushing_guard() {
+        // Missed forced mate into a losing position -> Blunder
+        let mut c = base_ctx();
+        c.win_before = 100.0;
+        c.win_after = 30.0;
+        c.loss = 70.0;
+        c.missed_mate = true;
+        let (cls, reason) = classify_move(&c, "Qh7#");
+        assert_eq!(cls, MoveClass::Blunder);
+        assert!(reason.to_lowercase().contains("missed forced mate"));
+
+        // Missed forced mate keeping playable/better position -> Miss
+        let mut c = base_ctx();
+        c.win_before = 100.0;
+        c.win_after = 62.0;
+        c.loss = 38.0;
+        c.missed_mate = true;
+        let (cls, reason) = classify_move(&c, "Qh7#");
+        assert_eq!(cls, MoveClass::Miss);
+        assert!(reason.to_lowercase().contains("missed forced mate"));
+
+        // Missed forced mate while still completely crushing (>= 86%) -> capped at Mistake, NEVER Blunder
+        let mut c = base_ctx();
+        c.win_before = 100.0;
+        c.win_after = 93.0;
+        c.loss = 7.0;
+        c.missed_mate = true;
+        assert_eq!(classify_move(&c, "Qh7#").0, MoveClass::Mistake);
+
+        // Still crushing (+6 instead of +12, win_after >= 86%) -> capped at Inaccuracy, NEVER Blunder
+        let mut c = base_ctx();
+        c.win_before = 99.0;
+        c.win_after = 88.5;
+        c.loss = 10.5;
+        assert_eq!(classify_move(&c, "Qd7").0, MoveClass::Inaccuracy);
+    }
+
+    #[test]
+    fn checkmate_delivery_is_never_missed_mate() {
+        // Fool's Mate: 1. f3 e5 2. g4?? Qh4#
+        let pgn = "[Event \"Test\"]\n1. f3 e5 2. g4 Qh4# 0-1";
+        let parsed = parse_pgn(pgn);
+        let game = GameRecord::from_pgn(&parsed[0], GameSource::Pgn).unwrap();
+        let book = OpeningBook::default();
+        let mut rev = GameReview::empty(game.len());
+
+        let m_d4 = San::from_ascii(b"d4").unwrap().to_move(&game.positions[2]).unwrap();
+        let m_qh4 = game.moves[3].clone();
+        rev.positions[0] = Some(vec![PvLine { score: Score::Cp(20), depth: 12, pv: vec![] }]);
+        rev.positions[1] = Some(vec![PvLine { score: Score::Cp(50), depth: 12, pv: vec![] }]);
+        rev.positions[2] = Some(vec![PvLine { score: Score::Cp(-40), depth: 12, pv: vec![m_d4] }]);
+        // After 2. g4, Black has Mate(1) with Qh4#; second-best is equal
+        let alt_nf6 = San::from_ascii(b"Nf6").unwrap().to_move(&game.positions[3]).unwrap();
+        rev.positions[3] = Some(vec![
+            PvLine { score: Score::Mate(1), depth: 12, pv: vec![m_qh4] },
+            PvLine { score: Score::Cp(40), depth: 12, pv: vec![alt_nf6] },
+        ]);
+        // After 2... Qh4#, terminal score is Score::Mate(0)
+        rev.positions[4] = Some(vec![PvLine { score: Score::Mate(0), depth: 0, pv: vec![] }]);
+
+        rev.recompute(&game, &book);
+
+        // 2. g4?? at ply 2 MUST be Blunder!
+        let g4 = rev.moves[2].as_ref().unwrap();
+        assert_eq!(g4.class, MoveClass::Blunder, "2. g4?? allowing mate in 1 must be Blunder");
+
+        // 2... Qh4# MUST NOT be classified as bad / missed mate; should be Great/Best with 100% accuracy!
+        let qh4 = rev.moves[3].as_ref().unwrap();
+        assert!(
+            matches!(qh4.class, MoveClass::Great | MoveClass::Best | MoveClass::Brilliant),
+            "Delivering checkmate Qh4# must be Great/Best/Brilliant, got {:?} ({})",
+            qh4.class,
+            qh4.reason
+        );
+        assert_eq!(qh4.win_loss, 0.0);
+        assert_eq!(qh4.accuracy, 100.0);
+    }
+
+    #[test]
+    fn continuous_book_theory_does_not_retroactively_mark_out_of_book_moves() {
+        // Load builtin fallback book (missing dir forces fallback)
+        let book = OpeningBook::load_local(&PathBuf::from("__nonexistent_openings_dir__"));
+        // 1. Nf3 (in book) 1... Nc6 (leaves fallback book) 2. e4 e5 3. Bc4 (transposes to Italian!)
+        let pgn = "[Event \"Test\"]\n1. Nf3 Nc6 2. e4 e5 3. Bc4 *";
+        let parsed = parse_pgn(pgn);
+        let game = GameRecord::from_pgn(&parsed[0], GameSource::Pgn).unwrap();
+        let mut rev = GameReview::empty(game.len());
+        for i in 0..=game.len() {
+            let best_mv = game.moves.get(i).cloned();
+            rev.positions[i] = Some(vec![PvLine {
+                score: Score::Cp(20),
+                depth: 12,
+                pv: best_mv.into_iter().collect(),
+            }]);
+        }
+        rev.recompute(&game, &book);
+
+        assert_eq!(rev.moves[0].as_ref().unwrap().class, MoveClass::Book);
+        assert_ne!(rev.moves[1].as_ref().unwrap().class, MoveClass::Book);
+        assert_ne!(
+            rev.moves[4].as_ref().unwrap().class,
+            MoveClass::Book,
+            "Transposing back into book later must NOT mark moves as Book after leaving book"
+        );
+        assert_eq!(rev.opening_name.as_deref(), Some("Italian Game"));
+        assert_eq!(rev.last_book_ply, 1);
+    }
+
+    #[test]
+    fn classification_config_strict_vs_relaxed() {
+        let mut c = base_ctx();
+        c.loss = 4.0;
+        assert_eq!(classify_move_with_config(&c, "Nf3", &ClassificationConfig::default()).0, MoveClass::Good);
+        assert_eq!(classify_move_with_config(&c, "Nf3", &ClassificationConfig::strict()).0, MoveClass::Inaccuracy);
+        assert_eq!(classify_move_with_config(&c, "Nf3", &ClassificationConfig::relaxed()).0, MoveClass::Good);
+        assert_eq!(classify_move_with_config(&c, "Nf3", &ClassificationConfig::lichess()).0, MoveClass::Good);
+        c.loss = 15.5;
+        c.win_after = c.win_before - c.loss;
+        assert_eq!(classify_move_with_config(&c, "Nf3", &ClassificationConfig::lichess()).0, MoveClass::Mistake);
+        assert_eq!(classify_move_with_config(&c, "Nf3", &ClassificationConfig::default()).0, MoveClass::Mistake);
+        c.is_piece_sac = true;
+        c.sacrifice_role = Some(Role::Knight);
+        assert_eq!(classify_move_with_config(&c, "Nf3", &ClassificationConfig::lichess()).0, MoveClass::Blunder);
+    }
+
+    #[test]
+    fn lichess_accuracy_and_short_game_dampening() {
+        // Single blunder drops 65/35 weighted+harmonic mean noticeably below arithmetic mean.
+        let items = vec![(100.0, 1.0), (100.0, 1.0), (100.0, 1.0), (20.0, 2.0)];
+        let acc = combined_accuracy(&items);
+        let arith = (100.0 + 100.0 + 100.0 + 20.0) / 4.0;
+        assert!(acc < arith - 10.0, "65/35 harmonic+weighted acc={acc:.1} should penalize blunder below arith={arith:.1}");
+
+        // Short-game dampening pulls extreme 99% rating toward 1500 anchor.
+        let full = estimate_rating_for_len(99.0, 3.0, 25);
+        let short = estimate_rating_for_len(99.0, 3.0, 5);
+        assert!(short < full - 400, "short={short} should be dampened relative to full={full}");
+        assert_eq!(estimate_rating_for_len(99.0, 3.0, 15), full);
+    }
+
+    #[test]
+    fn estimate_rating_calibration_is_smooth_and_accurate() {
+        assert_eq!(estimate_rating(0.0, 0.0), 0);
+        let r50 = estimate_rating(50.0, 110.0);
+        let r70 = estimate_rating(70.0, 65.0);
+        let r80 = estimate_rating(80.0, 40.0);
+        let r90 = estimate_rating(90.0, 22.0);
+        let r96 = estimate_rating(96.0, 10.0);
+        let r99 = estimate_rating(99.0, 3.0);
+
+        assert!((650..=750).contains(&r50), "50% acc rating={r50}");
+        assert!((1200..=1300).contains(&r70), "70% acc rating={r70}");
+        assert!((1600..=1700).contains(&r80), "80% acc rating={r80}");
+        assert!((2100..=2200).contains(&r90), "90% acc rating={r90}");
+        assert!((2500..=2600).contains(&r96), "96% acc rating={r96}");
+        assert!((2800..=2900).contains(&r99), "99% acc rating={r99}");
+        assert!(r50 < r70 && r70 < r80 && r80 < r90 && r90 < r96 && r96 < r99);
+        assert!(estimate_rating(80.0, 100.0) < estimate_rating(80.0, 30.0));
+    }
+
+    #[test]
+    fn move_class_from_label_maps_current_and_legacy_names() {
+        assert_eq!(MoveClass::from_label("Sacrifice"), MoveClass::Brilliant);
+        assert_eq!(MoveClass::from_label("brilliant"), MoveClass::Brilliant);
+        assert_eq!(MoveClass::from_label("Critical"), MoveClass::Great);
+        assert_eq!(MoveClass::from_label("Great"), MoveClass::Great);
+        assert_eq!(MoveClass::from_label("Top Move"), MoveClass::Best);
+        assert_eq!(MoveClass::from_label("best"), MoveClass::Best);
+        assert_eq!(MoveClass::from_label("Strong"), MoveClass::Excellent);
+        assert_eq!(MoveClass::from_label("Excellent"), MoveClass::Excellent);
+        assert_eq!(MoveClass::from_label("Solid"), MoveClass::Good);
+        assert_eq!(MoveClass::from_label("Good"), MoveClass::Good);
+        assert_eq!(MoveClass::from_label("Theory"), MoveClass::Book);
+        assert_eq!(MoveClass::from_label("Book"), MoveClass::Book);
+        assert_eq!(MoveClass::from_label("Only Move"), MoveClass::Forced);
+        assert_eq!(MoveClass::from_label("Forced"), MoveClass::Forced);
+        assert_eq!(MoveClass::from_label("Slip"), MoveClass::Inaccuracy);
+        assert_eq!(MoveClass::from_label("Inaccuracy"), MoveClass::Inaccuracy);
+        assert_eq!(MoveClass::from_label("Error"), MoveClass::Mistake);
+        assert_eq!(MoveClass::from_label("Mistake"), MoveClass::Mistake);
+        assert_eq!(MoveClass::from_label("Missed"), MoveClass::Miss);
+        assert_eq!(MoveClass::from_label("Miss"), MoveClass::Miss);
+        assert_eq!(MoveClass::from_label("Fatal"), MoveClass::Blunder);
+        assert_eq!(MoveClass::from_label("Blunder"), MoveClass::Blunder);
+        assert_eq!(MoveClass::from_label("unknown"), MoveClass::Good);
+    }
+
+    #[test]
+    fn already_lost_guard_never_blunders() {
+        let mut c = base_ctx();
+        c.win_before = 18.0;
+        c.win_after = 2.0;
+        c.loss = 16.0;
+        assert_eq!(classify_move(&c, "Kf1").0, MoveClass::Mistake);
+
+        let mut c = base_ctx();
+        c.win_before = 18.0;
+        c.win_after = 10.0;
+        c.loss = 8.0;
+        assert_eq!(classify_move(&c, "Kf1").0, MoveClass::Inaccuracy);
+
+        let mut c = base_ctx();
+        c.win_before = 10.0;
+        c.win_after = 0.0;
+        c.loss = 10.0;
+        assert_eq!(classify_move(&c, "Kf1").0, MoveClass::Inaccuracy);
+    }
+
+    #[test]
+    fn still_winning_guard_never_blunders() {
+        let mut c = base_ctx();
+        c.win_before = 98.0;
+        c.win_after = 75.0;
+        c.loss = 23.0;
+        assert_eq!(classify_move(&c, "Qd7").0, MoveClass::Mistake);
+
+        let mut c = base_ctx();
+        c.win_before = 85.0;
+        c.win_after = 75.0;
+        c.loss = 10.0;
+        assert_eq!(classify_move(&c, "Qd7").0, MoveClass::Inaccuracy);
+
+        let mut c = base_ctx();
+        c.win_before = 100.0;
+        c.win_after = 76.0;
+        c.loss = 24.0;
+        c.missed_mate = true;
+        assert_eq!(classify_move(&c, "Qh7#").0, MoveClass::Miss);
+    }
+
+    #[test]
+    fn move_class_standard_labels_glyphs_and_nags() {
+        let all = [
+            (MoveClass::Brilliant, "Brilliant", "!!", "!!"),
+            (MoveClass::Great, "Great", "!", "!"),
+            (MoveClass::Best, "Best", "*", ""),
+            (MoveClass::Excellent, "Excellent", "v", ""),
+            (MoveClass::Good, "Good", "o", ""),
+            (MoveClass::Book, "Book", "B", ""),
+            (MoveClass::Forced, "Forced", "->", ""),
+            (MoveClass::Inaccuracy, "Inaccuracy", "?!", "?!"),
+            (MoveClass::Mistake, "Mistake", "?", "?"),
+            (MoveClass::Miss, "Miss", "X", ""),
+            (MoveClass::Blunder, "Blunder", "??", "??"),
+        ];
+        for (cls, label, glyph, nag) in all {
+            assert_eq!(cls.label(), label);
+            assert_eq!(cls.glyph(), glyph);
+            assert_eq!(cls.nag(), nag);
+            assert_ne!(cls.nag(), "+");
+            assert_ne!(cls.glyph(), "+");
+        }
+        assert_eq!(MoveClass::Book.color(), Color32::from_rgb(60, 148, 237));
+    }
+
+    #[test]
+    fn checking_sacrifice_when_already_crushing_is_not_brilliant() {
+        let mut c = base_ctx();
+        c.is_best_move = true;
+        c.is_piece_sac = true;
+        c.is_check_after = true;
+        c.sacrifice_role = Some(Role::Rook);
+        c.sac_has_payoff = true;
+        c.win_before = 98.0;
+        c.win_after = 98.0;
+        c.sharpness = 2.0; // second best is 96.0% (already crushing)
+        let (cls, _) = classify_move(&c, "Rxf7+");
+        assert_ne!(cls, MoveClass::Brilliant);
+    }
+
+    #[test]
+    fn zero_sharpness_checking_sacrifice_is_not_brilliant() {
+        let mut c = base_ctx();
+        c.is_best_move = true;
+        c.is_piece_sac = true;
+        c.is_check_after = true;
+        c.sacrifice_role = Some(Role::Bishop);
+        c.sac_has_payoff = true;
+        c.win_before = 65.0;
+        c.win_after = 65.0;
+        c.sharpness = 0.0;
+        let (cls, _) = classify_move(&c, "Bxh7+");
+        assert_ne!(cls, MoveClass::Brilliant);
+    }
+
+    #[test]
+    fn strict_config_brilliant_max_loss_is_honored() {
+        let strict = ClassificationConfig::strict();
+        let mut c = base_ctx();
+        c.is_best_move = false;
+        c.is_piece_sac = true;
+        c.sacrifice_role = Some(Role::Knight);
+        c.sac_has_payoff = true;
+        c.win_before = 60.0;
+        c.win_after = 58.8;
+        c.loss = 1.2; // > strict.brilliant_max_loss (0.8), < 2.0
+        c.sharpness = 15.0;
+        assert_ne!(classify_move_with_config(&c, "Nxf7", &strict).0, MoveClass::Brilliant);
+
+        c.loss = 0.5;
+        c.win_after = 59.5;
+        assert_eq!(classify_move_with_config(&c, "Nxf7", &strict).0, MoveClass::Brilliant);
+    }
+
+    #[test]
+    fn sacrifice_saving_forced_mate_is_always_best() {
+        let mut c = base_ctx();
+        c.is_best_move = true;
+        c.is_piece_sac = true;
+        c.sacrifice_role = Some(Role::Rook);
+        c.sac_has_payoff = true;
+        c.saves_forced_mate = true;
+        c.win_before = 85.0;
+        c.win_after = 85.0;
+        c.sharpness = 85.0; // all alternatives get mated
+        assert_eq!(classify_move(&c, "Rxf3").0, MoveClass::Best);
+    }
+
+    #[test]
+    fn losing_position_after_sacrifice_is_not_brilliant() {
+        let mut c = base_ctx();
+        c.is_best_move = true;
+        c.is_piece_sac = true;
+        c.sacrifice_role = Some(Role::Bishop);
+        c.sac_has_payoff = false;
+        c.opp_favored_after = true;
+        c.win_before = 41.0;
+        c.win_after = 41.0;
+        c.sharpness = 14.0;
+        assert_ne!(classify_move(&c, "Bxh6").0, MoveClass::Brilliant);
+    }
+
+    #[test]
+    fn deep_horizon_saving_sacrifice_missed_before_is_brilliant() {
+        let mut c = base_ctx();
+        c.is_best_move = false;
+        c.is_piece_sac = true;
+        c.sacrifice_role = Some(Role::Rook);
+        c.sac_has_payoff = true;
+        c.win_before = 22.0;
+        c.win_after = 50.0;
+        c.loss = 0.0;
+        c.sharpness = 28.0;
+        assert_eq!(classify_move(&c, "Rxg7").0, MoveClass::Brilliant);
+    }
+
+    #[test]
+    fn stalemate_sacrifice_requires_sharpness_and_allows_queen_recapture() {
+        let mut flat = base_ctx();
+        flat.is_best_move = true;
+        flat.has_sacrifice = true;
+        flat.leads_to_stalemate = true;
+        flat.material_diff_before = -500;
+        flat.win_before = 50.0;
+        flat.win_after = 50.0;
+        flat.sharpness = 0.0;
+        assert_ne!(classify_move(&flat, "Rg7").0, MoveClass::Brilliant);
+
+        let mut qrecap = base_ctx();
+        qrecap.is_best_move = true;
+        qrecap.has_sacrifice = true;
+        qrecap.is_simple_recapture = true;
+        qrecap.leads_to_stalemate = true;
+        qrecap.material_diff_before = -300;
+        qrecap.win_before = 20.0;
+        qrecap.win_after = 50.0;
+        qrecap.sharpness = 25.0;
+        assert_eq!(classify_move(&qrecap, "Qxf7+").0, MoveClass::Brilliant);
     }
 }
