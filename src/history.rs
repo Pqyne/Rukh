@@ -34,6 +34,8 @@ pub struct SavedSideStats {
     pub excellent: usize,
     pub good: usize,
     pub book: usize,
+    #[serde(default)]
+    pub forced: usize,
     pub inaccuracy: usize,
     pub mistake: usize,
     pub miss: usize,
@@ -151,6 +153,7 @@ impl ReviewHistory {
                 excellent: w.excellent,
                 good: w.good,
                 book: w.book,
+                forced: w.forced,
                 inaccuracy: w.inaccuracy,
                 mistake: w.mistake,
                 miss: w.miss,
@@ -166,6 +169,7 @@ impl ReviewHistory {
                 excellent: b.excellent,
                 good: b.good,
                 book: b.book,
+                forced: b.forced,
                 inaccuracy: b.inaccuracy,
                 mistake: b.mistake,
                 miss: b.miss,
@@ -231,6 +235,7 @@ impl ReviewedGameEntry {
         rev.white.excellent = self.white_stats.excellent;
         rev.white.good = self.white_stats.good;
         rev.white.book = self.white_stats.book;
+        rev.white.forced = self.white_stats.forced;
         rev.white.inaccuracy = self.white_stats.inaccuracy;
         rev.white.mistake = self.white_stats.mistake;
         rev.white.miss = self.white_stats.miss;
@@ -245,6 +250,7 @@ impl ReviewedGameEntry {
         rev.black.excellent = self.black_stats.excellent;
         rev.black.good = self.black_stats.good;
         rev.black.book = self.black_stats.book;
+        rev.black.forced = self.black_stats.forced;
         rev.black.inaccuracy = self.black_stats.inaccuracy;
         rev.black.mistake = self.black_stats.mistake;
         rev.black.miss = self.black_stats.miss;
@@ -340,6 +346,7 @@ impl ReviewedGameEntry {
             rev.white.excellent = 0;
             rev.white.good = 0;
             rev.white.book = 0;
+            rev.white.forced = 0;
             rev.white.inaccuracy = 0;
             rev.white.mistake = 0;
             rev.white.miss = 0;
@@ -350,6 +357,7 @@ impl ReviewedGameEntry {
             rev.black.excellent = 0;
             rev.black.good = 0;
             rev.black.book = 0;
+            rev.black.forced = 0;
             rev.black.inaccuracy = 0;
             rev.black.mistake = 0;
             rev.black.miss = 0;
@@ -360,7 +368,8 @@ impl ReviewedGameEntry {
                     match mv.class {
                         MoveClass::Brilliant => s.brilliant += 1,
                         MoveClass::Great => s.great += 1,
-                        MoveClass::Best | MoveClass::Forced => s.best += 1,
+                        MoveClass::Best => s.best += 1,
+                        MoveClass::Forced => s.forced += 1,
                         MoveClass::Excellent => s.excellent += 1,
                         MoveClass::Good => s.good += 1,
                         MoveClass::Book => s.book += 1,

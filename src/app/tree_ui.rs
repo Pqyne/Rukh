@@ -36,7 +36,7 @@ impl RukhApp {
         let hist = self.active_history();
         if let Some(w) = &mut self.compare_live {
             let cmp_depth = if self.hw.is_low_end() { 14 } else { 18 };
-            let cmp_ms = if self.hw.is_low_end() { 2500 } else { 4000 };
+            let cmp_ms = if self.hw.is_low_end() { 2000 } else { 2500 };
             w.analyze(
                 &pos,
                 hist,

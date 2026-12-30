@@ -167,12 +167,77 @@ fn fill_rect(pm: &mut Pixmap, x: f32, y: f32, w: f32, h: f32, r: u8, g: u8, b: u
     }
 }
 
+fn knight_elbow_xy(x1: f32, y1: f32, x2: f32, y2: f32, sq_px: f32) -> Option<(f32, f32)> {
+    if sq_px <= 0.0 {
+        return None;
+    }
+    let dx = x2 - x1;
+    let dy = y2 - y1;
+    let gx = (dx / sq_px).round().abs();
+    let gy = (dy / sq_px).round().abs();
+    let eps = sq_px * 0.15;
+    if (dx.abs() - gx * sq_px).abs() >= eps || (dy.abs() - gy * sq_px).abs() >= eps {
+        return None;
+    }
+    if (gx - 2.0).abs() < 0.01 && (gy - 1.0).abs() < 0.01 {
+        Some((x2, y1))
+    } else if (gx - 1.0).abs() < 0.01 && (gy - 2.0).abs() < 0.01 {
+        Some((x1, y2))
+    } else {
+        None
+    }
+}
+
 fn draw_arrow_pm(pm: &mut Pixmap, x1: f32, y1: f32, x2: f32, y2: f32, sq_px: f32) {
     let dx = x2 - x1;
     let dy = y2 - y1;
     let len = (dx * dx + dy * dy).sqrt();
     if len < 4.0 {
         return;
+    }
+    if let Some((ex, ey)) = knight_elbow_xy(x1, y1, x2, y2, sq_px) {
+        let l1 = ((ex - x1).powi(2) + (ey - y1).powi(2)).sqrt();
+        let l2 = ((x2 - ex).powi(2) + (y2 - ey).powi(2)).sqrt();
+        if l1 > 0.0 && l2 > 0.0 {
+            let d1x = (ex - x1) / l1;
+            let d1y = (ey - y1) / l1;
+            let d2x = (x2 - ex) / l2;
+            let d2y = (y2 - ey) / l2;
+            let w = sq_px * 0.085;
+            let head_len = sq_px * 0.34;
+            let head_w = sq_px * 0.22;
+            let sx = x1 + d1x * (sq_px * 0.14);
+            let sy = y1 + d1y * (sq_px * 0.14);
+            let tx = x2 - d2x * (sq_px * 0.08);
+            let ty = y2 - d2y * (sq_px * 0.08);
+            let nx = tx - d2x * head_len;
+            let ny = ty - d2y * head_len;
+
+            let mut pb = PathBuilder::new();
+            pb.move_to(sx - d2x * w, sy - d2y * w);
+            pb.line_to(ex + d1x * w - d2x * w, ey + d1y * w - d2y * w);
+            pb.line_to(nx + d1x * w, ny + d1y * w);
+            pb.line_to(nx + d1x * head_w, ny + d1y * head_w);
+            pb.line_to(tx, ty);
+            pb.line_to(nx - d1x * head_w, ny - d1y * head_w);
+            pb.line_to(nx - d1x * w, ny - d1y * w);
+            pb.line_to(ex - d1x * w + d2x * w, ey - d1y * w + d2y * w);
+            pb.line_to(sx + d2x * w, sy + d2y * w);
+            pb.close();
+            if let Some(path) = pb.finish() {
+                let mut paint = Paint::default();
+                paint.set_color(Color::from_rgba8(70, 195, 115, 225));
+                paint.anti_alias = true;
+                pm.fill_path(
+                    &path,
+                    &paint,
+                    resvg::tiny_skia::FillRule::Winding,
+                    Transform::identity(),
+                    None,
+                );
+            }
+            return;
+        }
     }
     let ux = dx / len;
     let uy = dy / len;

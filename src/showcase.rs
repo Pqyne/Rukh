@@ -206,18 +206,21 @@ pub const SHOWCASE_GAMES: &[ShowcaseGame] = &[
     },
     ShowcaseGame {
         title: "Capablanca vs Tartakower (1924)",
-        pgn: r#"[Event "New York"]
+        pgn: r#"[Event "New York International"]
 [White "Jose Raul Capablanca"]
 [Black "Savielly Tartakower"]
 [Result "1-0"]
 
 1. d4 e6 2. Nf3 f5 3. c4 Nf6 4. Bg5 Be7 5. Nc3 O-O 6. e3 b6 7. Bd3 Bb7
 8. O-O Qe8 9. Qe2 Ne4 10. Bxe7 Nxc3 11. bxc3 Qxe7 12. a4 Bxf3 13. Qxf3 Nc6
-14. Rfb1 Rae8 15. Qh3 Rf6 16. f4 Rh6 17. Qf3 Qh4 18. h3 g5 19. fxg5 Qxg5
-20. Kh2 Kh8 21. Rf1 Rg8 22. Ra2 Ne7 23. Qf4 Qxf4+ 24. exf4 Rhg6 25. a5 Rg3
-26. axb6 axb6 27. Rd2 R3g7 28. Ra1 Nc6 29. c5 bxc5 30. dxc5 Rd8 31. Bb5 Ne7
-32. Rad1 Nd5 33. Rxd5 exd5 34. Rxd5 1-0"#,
-        brilliant_ply: 64, // 33. Rxd5!
+14. Rfb1 Rae8 15. Qh3 Rf6 16. f4 Na5 17. Qf3 d6 18. Re1 Qd7 19. e4 fxe4
+20. Qxe4 g6 21. g3 Kf8 22. Kg2 Rf7 23. h4 d5 24. cxd5 exd5 25. Qxe8+ Qxe8
+26. Rxe8+ Kxe8 27. h5 Rf6 28. hxg6 hxg6 29. Rh1 Kf8 30. Rh7 Rc6 31. g4 Nc4
+32. g5 Ne3+ 33. Kf3 Nf5 34. Bxf5 gxf5 35. Kg3 Rxc3+ 36. Kh4 Rf3 37. g6 Rxf4+
+38. Kg5 Re4 39. Kf6 Kg8 40. Rg7+ Kh8 41. Rxc7 Re8 42. Kxf5 Re4 43. Kf6 Rf4+
+44. Ke5 Rg4 45. g7+ Kg8 46. Rxa7 Rg1 47. Kxd5 Rc1 48. Kd6 Rc2 49. d5 Rc1
+50. Rc7 Ra1 51. Kc6 Rxa4 52. d6 1-0"#,
+        brilliant_ply: 68, // 35. Kg3! (pawn sacrifice to activate the king)
         extra_brilliant_plies: &[],
         white_title: "GM",
         white_elo: 2725,
@@ -287,16 +290,16 @@ pub const SHOWCASE_GAMES: &[ShowcaseGame] = &[
     ShowcaseGame {
         title: "Adams vs Torre (1920)",
         pgn: r#"[Event "New Orleans"]
-[White "Edwin Adams"]
+[White "Edwin Ziegler Adams"]
 [Black "Carlos Torre Repetto"]
 [Result "1-0"]
 
-1. e4 e5 2. Nf3 d6 3. d4 exd4 4. Nxd4 Nf6 5. Nc3 Be7 6. Be2 O-O 7. O-O Nc6
-8. Be3 Re8 9. f4 Bf8 10. Bf3 Nxd4 11. Bxd4 c6 12. Qd3 Be6 13. Rae1 b5 14. b3 Qc7
-15. Bxf6 gxf6 16. f5 Bd7 17. Bh5 Re5 18. Qg3+ Kh8 19. Bxf7 Bg7 20. Rf4 Rf8
-21. Rh4 Rxf7 22. Qg6 h6 23. Qxf7 1-0"#,
-        brilliant_ply: 42, // 22. Qg6!
-        extra_brilliant_plies: &[40], // 21. Rh4!
+1. e4 e5 2. Nf3 d6 3. d4 exd4 4. Qxd4 Nc6 5. Bb5 Bd7 6. Bxc6 Bxc6 7. Nc3 Nf6
+8. O-O Be7 9. Nd5 Bxd5 10. exd5 O-O 11. Bg5 c6 12. c4 cxd5 13. cxd5 Re8
+14. Rfe1 a5 15. Re2 Rc8 16. Rae1 Qd7 17. Bxf6 Bxf6 18. Qg4 Qb5 19. Qc4 Qd7
+20. Qc7 Qb5 21. a4 Qxa4 22. Re4 Qb5 23. Qxb7 1-0"#,
+        brilliant_ply: 34, // 18. Qg4!
+        extra_brilliant_plies: &[36, 38, 40, 42, 44], // 19. Qc4!, 20. Qc7!, 21. a4!, 22. Re4!, 23. Qxb7!
         white_title: "NM",
         white_elo: 2380,
         white_slug: "adams",
@@ -348,25 +351,27 @@ pub fn build_showcase_review(entry: &ShowcaseGame, game: &GameRecord) -> GameRev
             MoveClass::Great => stats.great += 1,
             MoveClass::Best => stats.best += 1,
             MoveClass::Excellent => stats.excellent += 1,
+            MoveClass::Forced => stats.forced += 1,
             MoveClass::Good
             | MoveClass::Book
-            | MoveClass::Forced
             | MoveClass::Inaccuracy
             | MoveClass::Mistake
             | MoveClass::Miss
             | MoveClass::Blunder => {}
         }
     }
-    let w_total = (rev.white.brilliant + rev.white.great + rev.white.best + rev.white.excellent).max(1) as f64;
-    let b_total = (rev.black.brilliant + rev.black.great + rev.black.best + rev.black.excellent).max(1) as f64;
+    let w_total = (rev.white.brilliant + rev.white.great + rev.white.best + rev.white.forced + rev.white.excellent).max(1) as f64;
+    let b_total = (rev.black.brilliant + rev.black.great + rev.black.best + rev.black.forced + rev.black.excellent).max(1) as f64;
     rev.white.accuracy = (rev.white.brilliant as f64 * 100.0
         + rev.white.great as f64 * 96.0
         + rev.white.best as f64 * 95.0
+        + rev.white.forced as f64 * 100.0
         + rev.white.excellent as f64 * 90.0)
         / w_total;
     rev.black.accuracy = (rev.black.brilliant as f64 * 100.0
         + rev.black.great as f64 * 96.0
         + rev.black.best as f64 * 95.0
+        + rev.black.forced as f64 * 100.0
         + rev.black.excellent as f64 * 90.0)
         / b_total;
     rev

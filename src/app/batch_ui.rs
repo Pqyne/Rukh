@@ -180,6 +180,7 @@ impl RukhApp {
                 if let Err(e) = sum.try_save() {
                     eprintln!("batch summary save error: {e}");
                 }
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new("batch_highlight_idx"), 0usize));
                 self.last_batch_summary = Some(sum);
                 ctx.request_repaint();
             } else if disconnected {
@@ -260,6 +261,7 @@ impl RukhApp {
         self.batch_ui.engine_label = self.engine_choice.label();
         self.batch_ui.depth = eff_depth;
         self.batch_ui.progress_frac = 0.0;
+        self.last_batch_summary = None;
         self.batch_ui.progress_text = if skipped > 0 {
             format!(
                 "Starting batch review of {} new games ({skipped} already reviewed skipped)...",
@@ -424,7 +426,8 @@ impl RukhApp {
                         }
                         ui.add_space(SPACE_MD);
 
-                        // Browsable Highlights Carousel (Best Sacrifice, Best Move, Missed Mates).
+                        if !busy {
+                        // Brilliants-only Highlights Carousel (hidden if none exist).
                         struct HlCard {
                             kind: String,
                             title: String,
@@ -435,9 +438,21 @@ impl RukhApp {
                             allow_clip: bool,
                         }
                         let mut cards: Vec<HlCard> = Vec::new();
-                        if let Some(m) = &sum.best_sacrifice {
+                        if !sum.brilliants.is_empty() {
+                            for m in &sum.brilliants {
+                                cards.push(HlCard {
+                                    kind: "Brilliant".to_string(),
+                                    title: format!("{} — Move {}: {}", m.game_title, m.move_no, m.san),
+                                    subtitle: m.reason.clone(),
+                                    accent: Color32::from_rgb(27, 172, 166),
+                                    pgn: m.pgn.clone(),
+                                    ply: m.ply,
+                                    allow_clip: true,
+                                });
+                            }
+                        } else if let Some(m) = &sum.best_sacrifice {
                             cards.push(HlCard {
-                                kind: tr(lang, "best_sacrifice"),
+                                kind: "Brilliant".to_string(),
                                 title: format!("{} — Move {}: {}", m.game_title, m.move_no, m.san),
                                 subtitle: m.reason.clone(),
                                 accent: Color32::from_rgb(27, 172, 166),
@@ -446,29 +461,8 @@ impl RukhApp {
                                 allow_clip: true,
                             });
                         }
-                        if let Some(m) = &sum.best_move {
-                            cards.push(HlCard {
-                                kind: tr(lang, "best_move"),
-                                title: format!("{} — Move {}: {}", m.game_title, m.move_no, m.san),
-                                subtitle: m.reason.clone(),
-                                accent: ACCENT,
-                                pgn: m.pgn.clone(),
-                                ply: m.ply,
-                                allow_clip: true,
-                            });
-                        }
-                        for m in &sum.missed_examples {
-                            cards.push(HlCard {
-                                kind: "Missed Mate".to_string(),
-                                title: format!("{} — Move {} (best {})", m.game_title, m.move_no, m.best_san),
-                                subtitle: "Missed forced checkmate opportunity — click Open to review.".to_string(),
-                                accent: Color32::from_rgb(235, 110, 80),
-                                pgn: m.pgn.clone(),
-                                ply: m.ply,
-                                allow_clip: false,
-                            });
-                        }
 
+                        if !cards.is_empty() {
                         egui::Frame::new()
                             .fill(PANEL_BG)
                             .corner_radius(CornerRadius::same(RADIUS_LG))
@@ -476,25 +470,19 @@ impl RukhApp {
                             .show(ui, |ui| {
                                 let hl_id = egui::Id::new("batch_highlight_idx");
                                 let mut idx = ui.ctx().data_mut(|d| d.get_temp::<usize>(hl_id).unwrap_or(0));
-                                if !cards.is_empty() {
-                                    idx = idx.min(cards.len() - 1);
-                                } else {
-                                    idx = 0;
-                                }
+                                idx = idx.min(cards.len() - 1);
 
                                 ui.horizontal(|ui| {
-                                    ui.label(RichText::new("Highlights").strong().size(15.5).color(Color32::WHITE));
-                                    if !cards.is_empty() {
-                                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                            if ui.small_button("Next >").clicked() {
-                                                idx = (idx + 1) % cards.len();
-                                            }
-                                            ui.label(RichText::new(format!("{} / {}", idx + 1, cards.len())).small().color(TEXT_DIM));
-                                            if ui.small_button("< Prev").clicked() {
-                                                idx = if idx == 0 { cards.len() - 1 } else { idx - 1 };
-                                            }
-                                        });
-                                    }
+                                    ui.label(RichText::new("Brilliants").strong().size(15.5).color(Color32::WHITE));
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        if ui.small_button("Next >").clicked() {
+                                            idx = (idx + 1) % cards.len();
+                                        }
+                                        ui.label(RichText::new(format!("{} / {}", idx + 1, cards.len())).small().color(TEXT_DIM));
+                                        if ui.small_button("< Prev").clicked() {
+                                            idx = if idx == 0 { cards.len() - 1 } else { idx - 1 };
+                                        }
+                                    });
                                 });
                                 ui.ctx().data_mut(|d| d.insert_temp(hl_id, idx));
                                 ui.add_space(SPACE_SM);
@@ -523,10 +511,10 @@ impl RukhApp {
                                     if card_resp.clicked() {
                                         open_moment = Some((card.pgn.clone(), card.ply));
                                     }
-                                } else {
-                                    ui.label(RichText::new("No highlights recorded yet.").small().color(TEXT_DIM));
                                 }
                             });
+                        }
+                        }
                     }
                     BatchTab::Playstyle => {
                         let draw_radar_card = |ui: &mut egui::Ui| {

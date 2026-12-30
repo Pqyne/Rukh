@@ -28,7 +28,7 @@ impl ReviewPreset {
         match self {
             ReviewPreset::Fast => "Fast (180ms, d12, PV2)",
             ReviewPreset::Balanced => "Balanced (420ms, d15)",
-            ReviewPreset::Deep => "Deep (2000ms, d20)",
+            ReviewPreset::Deep => "Deep (3000ms, d20)",
             ReviewPreset::Custom => "Custom",
         }
     }
@@ -37,8 +37,18 @@ impl ReviewPreset {
         match self {
             ReviewPreset::Fast => (12, 180, 2),
             ReviewPreset::Balanced => (15, 420, 2),
-            ReviewPreset::Deep => (20, 2000, 3),
-            ReviewPreset::Custom => (fallback_depth, 1000, 2),
+            ReviewPreset::Deep => (20, 3000, 3),
+            ReviewPreset::Custom => {
+                let ms = match fallback_depth {
+                    0..=12 => 1000,
+                    13..=16 => 2500,
+                    17..=19 => 5000,
+                    20..=22 => 9000,
+                    _ => 15000,
+                };
+                let mpv = if fallback_depth >= 18 { 3 } else { 2 };
+                (fallback_depth, ms, mpv)
+            }
         }
     }
 }
@@ -132,7 +142,7 @@ impl Default for AppSettings {
             review_workers: 2,
             multipv: 3,
             show_secondary_arrows: false,
-            classification_version: 3,
+            classification_version: 4,
             classification: ClassificationConfig::expected_points(),
             uci_configs: HashMap::new(),
         }
@@ -160,9 +170,9 @@ impl AppSettings {
             .and_then(|x| x.as_u64())
             .unwrap_or(0) as u32;
         let mut s: AppSettings = serde_json::from_value(val).unwrap_or_default();
-        if raw_ver < 3 || s.classification_version < 3 {
+        if raw_ver < 4 || s.classification_version < 4 {
             s.classification = ClassificationConfig::expected_points();
-            s.classification_version = 3;
+            s.classification_version = 4;
             if s.review_preset == ReviewPreset::Balanced {
                 s.review_depth = 15;
             }

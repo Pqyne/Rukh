@@ -608,17 +608,77 @@ fn draw_piece(painter: &Painter, rect: Rect, piece: Piece, atlas: &PieceAtlas) {
     }
 }
 
+fn knight_elbow(from: Pos2, to: Pos2, sq_size: f32) -> Option<Pos2> {
+    if sq_size <= 0.0 {
+        return None;
+    }
+    let dx = to.x - from.x;
+    let dy = to.y - from.y;
+    let gx = (dx / sq_size).round().abs();
+    let gy = (dy / sq_size).round().abs();
+    let eps = sq_size * 0.15;
+    if (dx.abs() - gx * sq_size).abs() >= eps || (dy.abs() - gy * sq_size).abs() >= eps {
+        return None;
+    }
+    if (gx - 2.0).abs() < 0.01 && (gy - 1.0).abs() < 0.01 {
+        // Long horizontal leg first (2 squares), then vertical turn (1 square).
+        Some(Pos2::new(to.x, from.y))
+    } else if (gx - 1.0).abs() < 0.01 && (gy - 2.0).abs() < 0.01 {
+        // Long vertical leg first (2 squares), then horizontal turn (1 square).
+        Some(Pos2::new(from.x, to.y))
+    } else {
+        None
+    }
+}
+
 fn draw_arrow(painter: &Painter, from: Pos2, to: Pos2, sq_size: f32, color: Color32) {
     let diff = to - from;
     let len = diff.length();
     if len < 4.0 {
         return;
     }
-    let dir = diff / len;
-    let perp = Vec2::new(-dir.y, dir.x);
     let head_len = sq_size * 0.34;
     let head_w = sq_size * 0.22;
     let shaft_w = sq_size * 0.095;
+
+    if let Some(elbow) = knight_elbow(from, to, sq_size) {
+        let d1 = (elbow - from).normalized();
+        let d2 = (to - elbow).normalized();
+        let start = from + d1 * (sq_size * 0.14);
+        let tip = to - d2 * (sq_size * 0.08);
+        let neck = tip - d2 * head_len;
+
+        // Connected L-shaped knight arrow built as a single non-overlapping mesh
+        // so translucent colors never double-blend at the 90-degree corner.
+        let s_out = start - d2 * shaft_w;
+        let s_in = start + d2 * shaft_w;
+        let p_out = elbow + d1 * shaft_w - d2 * shaft_w;
+        let p_in = elbow - d1 * shaft_w + d2 * shaft_w;
+        let n_out = neck + d1 * shaft_w;
+        let n_in = neck - d1 * shaft_w;
+        let h_out = neck + d1 * head_w;
+        let h_in = neck - d1 * head_w;
+
+        let mut mesh = egui::Mesh::default();
+        for pos in [s_out, s_in, p_out, p_in, n_out, n_in, h_out, h_in, tip] {
+            mesh.vertices.push(egui::epaint::Vertex {
+                pos,
+                uv: egui::epaint::WHITE_UV,
+                color,
+            });
+        }
+        // Leg 1 quad: (0=s_out, 1=s_in, 3=p_in, 2=p_out)
+        mesh.indices.extend_from_slice(&[0, 2, 3, 0, 3, 1]);
+        // Leg 2 quad: (2=p_out, 3=p_in, 5=n_in, 4=n_out)
+        mesh.indices.extend_from_slice(&[2, 4, 5, 2, 5, 3]);
+        // Arrowhead triangle: (8=tip, 6=h_out, 7=h_in)
+        mesh.indices.extend_from_slice(&[8, 6, 7]);
+        painter.add(Shape::mesh(mesh));
+        return;
+    }
+
+    let dir = diff / len;
+    let perp = Vec2::new(-dir.y, dir.x);
     let start = from + dir * (sq_size * 0.14);
     let tip = to - dir * (sq_size * 0.08);
     let neck = tip - dir * head_len;
@@ -757,6 +817,43 @@ pub fn draw_animated_badge(
             FontId::proportional((radius * 1.1).max(8.0)),
             Color32::WHITE,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn knight_elbow_uses_long_leg_first_for_all_eight_jumps() {
+        let sq = 60.0;
+        let origin = Pos2::new(3.0 * sq, 3.0 * sq);
+
+        for (dx, dy, ex, ey) in [
+            (2.0, 1.0, 5.0, 3.0),
+            (2.0, -1.0, 5.0, 3.0),
+            (-2.0, 1.0, 1.0, 3.0),
+            (-2.0, -1.0, 1.0, 3.0),
+            (1.0, 2.0, 3.0, 5.0),
+            (1.0, -2.0, 3.0, 1.0),
+            (-1.0, 2.0, 3.0, 5.0),
+            (-1.0, -2.0, 3.0, 1.0),
+        ] {
+            let to = Pos2::new(origin.x + dx * sq, origin.y + dy * sq);
+            let elbow = knight_elbow(origin, to, sq).expect("expected knight elbow");
+            assert!((elbow.x - ex * sq).abs() < 1e-3);
+            assert!((elbow.y - ey * sq).abs() < 1e-3);
+        }
+    }
+
+    #[test]
+    fn knight_elbow_ignores_non_knight_moves() {
+        let sq = 60.0;
+        let origin = Pos2::new(3.0 * sq, 3.0 * sq);
+        for (dx, dy) in [(1.0, 0.0), (0.0, 2.0), (1.0, 1.0), (2.0, 2.0), (3.0, 1.0)] {
+            let to = Pos2::new(origin.x + dx * sq, origin.y + dy * sq);
+            assert_eq!(knight_elbow(origin, to, sq), None);
+        }
     }
 }
 

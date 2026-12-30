@@ -402,6 +402,8 @@ fn tr_en(key: &str) -> &'static str {
         "start_review" => "Start Review",
         "no_puzzles_in_filter" => "No puzzles match this filter yet.",
         "show_all_puzzles" => "Show All Puzzles",
+        "review_more_details" => "More details",
+        "review_hide_details" => "Hide details",
         _ => key_fallback(key),
     }
 }
@@ -512,6 +514,8 @@ fn tr_ar(key: &str) -> &'static str {
         "start_review" => "بدء المراجعة",
         "no_puzzles_in_filter" => "لا توجد ألغاز تطابق هذا التصنيف حالياً.",
         "show_all_puzzles" => "عرض كل الألغاز",
+        "review_more_details" => "عرض التفاصيل",
+        "review_hide_details" => "إخفاء التفاصيل",
         _ => key_fallback(key),
     }
 }

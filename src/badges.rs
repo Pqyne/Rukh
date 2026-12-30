@@ -229,6 +229,7 @@ pub struct MenuIcons {
     pub pgn_link: Option<TextureHandle>,
     pub sound_on: Option<TextureHandle>,
     pub sound_off: Option<TextureHandle>,
+    pub refresh: Option<TextureHandle>,
 }
 
 impl MenuIcons {
@@ -275,6 +276,7 @@ impl MenuIcons {
             pgn_link: make("menu-pgn-link", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#c8d2de" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12 H38 L48 22 V50 A4 4 0 0 1 44 54 H20 A4 4 0 0 1 16 50 V16 A4 4 0 0 1 20 12 Z"/><path d="M38 12 V22 H48"/><line x1="23" y1="32" x2="41" y2="32"/><line x1="23" y1="40" x2="36" y2="40"/></svg>"##),
             sound_on: make("menu-sound-on", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#e6e9ee" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="12,24 23,24 35,14 35,50 23,40 12,40" fill="#e6e9ee" stroke="#e6e9ee" stroke-width="2"/><path d="M43 22 C49 27 49 37 43 42"/><path d="M49 15 C58 24 58 40 49 49"/></svg>"##),
             sound_off: make("menu-sound-off", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#e05a54" stroke-width="4.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="12,24 23,24 35,14 35,50 23,40 12,40" fill="#9a9ea6" stroke="#9a9ea6" stroke-width="2"/><line x1="42" y1="23" x2="56" y2="41"/><line x1="56" y1="23" x2="42" y2="41"/></svg>"##),
+            refresh: make("menu-refresh", r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#e6e9ee" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"><path d="M50 32 A18 18 0 1 1 44.7 19.3"/><polyline points="45,10 45,20 35,20"/></svg>"##),
         }
     }
 }

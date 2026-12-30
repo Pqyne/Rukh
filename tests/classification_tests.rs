@@ -267,8 +267,8 @@ fn positional_blunder_without_sacrifice_and_crushing_position_guard() {
     let m0 = rev.moves[0].as_ref().unwrap();
     assert_eq!(
         m0.class,
-        MoveClass::Mistake,
-        "Positional drop without hanging a piece must be Mistake (not Blunder), got {:?} ({})",
+        MoveClass::Blunder,
+        "Positional collapse dropping >= blunder_min_loss must be Blunder even without hanging a piece, got {:?} ({})",
         m0.class,
         m0.reason
     );
@@ -634,6 +634,9 @@ fn already_lost_and_still_winning_positions_are_never_blunders() {
         repeated_sac: false,
         sac_has_payoff: false,
         forces_mate: false,
+        fastest_short_mate: false,
+        discovers_undefended_queen: false,
+        undefended_pin_blunder: false,
         allows_mate: false,
         missed_mate: false,
         opp_favored_after: win_after < 40.0,
@@ -892,6 +895,9 @@ fn stalemating_winning_or_mating_position_is_blunder() {
         repeated_sac: false,
         sac_has_payoff: false,
         forces_mate: false,
+        fastest_short_mate: false,
+        discovers_undefended_queen: false,
+        undefended_pin_blunder: false,
         allows_mate: false,
         missed_mate: false,
         opp_favored_after: false,
@@ -936,6 +942,9 @@ fn great_move_rewards_only_winning_move_and_rejects_trivial_mopup() {
         repeated_sac: false,
         sac_has_payoff: false,
         forces_mate: false,
+        fastest_short_mate: false,
+        discovers_undefended_queen: false,
+        undefended_pin_blunder: false,
         allows_mate: false,
         missed_mate: false,
         opp_favored_after: false,
@@ -989,9 +998,8 @@ fn low_elo_hanging_piece_blunder_is_not_hidden_by_elo_curve() {
     let ev = rev.moves[0].as_ref().unwrap();
     assert_eq!(
         ev.class,
-        MoveClass::Mistake,
-        "800-Elo +50 -> -250 positional drop without hanging piece must be Mistake, got {:?} (loss={:.1}%)",
-        ev.class,
+        MoveClass::Blunder,
+        "800-Elo +50 -> -250 outcome collapse (loss={:.1}%) must be Blunder",
         ev.win_loss
     );
 }

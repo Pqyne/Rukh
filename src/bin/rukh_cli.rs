@@ -102,11 +102,12 @@ fn main() {
             }
             for (side_name, st) in [("White", &rev.white), ("Black", &rev.black)] {
                 println!(
-                    "{side_name}: accuracy {:.1}% | est_rating {} | acpl {:.1} | book {} | brilliant {} | great {} | best {} | excellent {} | good {} | inaccuracy {} | mistake {} | miss {} | blunder {}",
+                    "{side_name}: accuracy {:.1}% | est_rating {} | acpl {:.1} | book {} | forced {} | brilliant {} | great {} | best {} | excellent {} | good {} | inaccuracy {} | mistake {} | miss {} | blunder {}",
                     st.accuracy,
                     st.est_rating,
                     st.acpl,
                     st.book,
+                    st.forced,
                     st.brilliant,
                     st.great,
                     st.best,

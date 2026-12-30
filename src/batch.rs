@@ -164,6 +164,8 @@ pub struct BatchSummary {
     pub only_move_total: usize,
     pub only_move_found: usize,
     pub best_sacrifice: Option<HighlightMoment>,
+    #[serde(default)]
+    pub brilliants: Vec<HighlightMoment>,
     pub best_move: Option<HighlightMoment>,
     pub missed_examples: Vec<HighlightMoment>,
     pub generated_puzzles: Vec<ChessPuzzle>,
@@ -600,20 +602,25 @@ pub fn compute_batch_summary(
                 s.courage.sacrifices_played += 1;
                 s.courage.brilliant_sacs += 1;
                 let sc = sacrifice_highlight_score(ev.sharpness, ev.accuracy, &ev.reason);
+                let moment = HighlightMoment {
+                    label: "Brilliant".into(),
+                    game_title: game_title.clone(),
+                    opponent: opp_name.clone(),
+                    move_no,
+                    san: san.clone(),
+                    best_san: ev.best_san.clone(),
+                    reason: ev.reason.clone(),
+                    pgn: pgn.clone(),
+                    ply: i + 1,
+                    sharpness: ev.sharpness,
+                    win_loss: ev.win_loss,
+                };
+                s.brilliants.push(moment.clone());
                 if sc > best_sac_score {
                     best_sac_score = sc;
                     s.best_sacrifice = Some(HighlightMoment {
                         label: "Best Sacrifice".into(),
-                        game_title: game_title.clone(),
-                        opponent: opp_name.clone(),
-                        move_no,
-                        san: san.clone(),
-                        best_san: ev.best_san.clone(),
-                        reason: ev.reason.clone(),
-                        pgn: pgn.clone(),
-                        ply: i + 1,
-                        sharpness: ev.sharpness,
-                        win_loss: ev.win_loss,
+                        ..moment
                     });
                 }
             }
@@ -961,20 +968,25 @@ pub fn summarize_from_history(history: &ReviewHistory, target_player: &str, _boo
             let cls = MoveClass::from_label(&mv.class_label);
             if cls == MoveClass::Brilliant {
                 let sc = sacrifice_highlight_score(mv.sharpness, mv.accuracy, &mv.reason);
+                let moment = HighlightMoment {
+                    label: "Brilliant".into(),
+                    game_title: game_title.clone(),
+                    opponent: opp_name.clone(),
+                    move_no,
+                    san: mv.san.clone(),
+                    best_san: mv.best_san.clone(),
+                    reason: mv.reason.clone(),
+                    pgn: e.pgn.clone(),
+                    ply: mi + 1,
+                    sharpness: mv.sharpness,
+                    win_loss: mv.win_loss,
+                };
+                s.brilliants.push(moment.clone());
                 if sc > best_sac_score {
                     best_sac_score = sc;
                     s.best_sacrifice = Some(HighlightMoment {
                         label: "Best Sacrifice".into(),
-                        game_title: game_title.clone(),
-                        opponent: opp_name.clone(),
-                        move_no,
-                        san: mv.san.clone(),
-                        best_san: mv.best_san.clone(),
-                        reason: mv.reason.clone(),
-                        pgn: e.pgn.clone(),
-                        ply: mi + 1,
-                        sharpness: mv.sharpness,
-                        win_loss: mv.win_loss,
+                        ..moment
                     });
                 }
             }

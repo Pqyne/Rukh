@@ -412,6 +412,7 @@ pub struct RukhApp {
     manual_outcome: Option<(&'static str, Color32, &'static str)>,
     show_review_picker: bool,
     review_expanded_class: Option<MoveClass>,
+    review_details_expanded: bool,
     show_missed_best: bool,
     premove_queue: Vec<(Square, Square)>,
     allow_premove: bool,
@@ -729,6 +730,7 @@ impl RukhApp {
             manual_outcome: None,
             show_review_picker: false,
             review_expanded_class: None,
+            review_details_expanded: false,
             show_missed_best: true,
             premove_queue: Vec::new(),
             allow_premove: init_premove,
@@ -1729,12 +1731,10 @@ impl RukhApp {
         let pos = self.active_pos().clone();
         let hist = self.active_history();
         let live_depth = if self.hw.is_low_end() { 14 } else { 18 };
-        let live_ms = if self.explore.is_some() {
-            if self.hw.is_low_end() { 2500 } else { 3000 }
-        } else if self.hw.is_low_end() {
-            2500
+        let live_ms = if self.hw.is_low_end() {
+            2000
         } else {
-            4000
+            2500
         };
         let limits = Limits::depth(live_depth).with_movetime(live_ms);
         let smart = self.play_vs_engine.is_some() && self.analysis_mode;
@@ -1814,8 +1814,12 @@ impl RukhApp {
             EngineChoice::Pro => base_depth.min(14),
             EngineChoice::Uci(_) => base_depth,
         };
-        // Cap per-position time so deep/MultiPV reviews stay responsive while reaching full depth on normal positions.
-        let ms = if self.hw.is_low_end() { preset_ms.min(1200) } else { preset_ms.min(2000) };
+        // Scale time limit with chosen preset/depth so high-depth reviews can actually reach target depth.
+        let ms = if self.hw.is_low_end() {
+            preset_ms.min(2500)
+        } else {
+            preset_ms
+        };
         let limits = Limits::depth(depth).with_movetime(ms);
         let hash_mb = if self.hw.is_low_end() { 32 } else { 64 };
         let opts = self.uci_opts_for(&self.engine_choice, 1, hash_mb);
@@ -3098,7 +3102,9 @@ impl RukhApp {
                 if draw_item(ui, "training", train_ic, &tr(lang, "training"), self.screen == Screen::Training) {
                     self.open_training(training_ui::TrainingTab::Puzzles, training_ui::PuzzleFilter::MyMistakes);
                 }
-                if draw_item(ui, "custom", custom_ic, &tr(lang, "custom_position"), self.screen == Screen::CustomPos) {
+                if !in_ana
+                    && draw_item(ui, "custom", custom_ic, &tr(lang, "custom_position"), self.screen == Screen::CustomPos)
+                {
                     self.sync_custom_fen();
                     self.custom_fen_err = None;
                     self.go_to_screen(Screen::CustomPos);
@@ -3720,32 +3726,30 @@ impl RukhApp {
                         }
                     }
 
-                    if caps.show_analysis_toggle {
-                        let mut am = self.analysis_mode;
-                        let border_col = if am {
-                            ACCENT
+                    if caps.show_new_board_in_menu {
+                        let is_analysis_board =
+                            matches!(self.workspace_mode(), WorkspaceMode::AnalysisBoard);
+                        let btn_key = if is_analysis_board { "reset_board" } else { "new_board" };
+                        let tip = if is_analysis_board {
+                            "Reset board to starting position (Ctrl+N)"
                         } else {
-                            Color32::from_gray(85)
+                            "Start a new board (Ctrl+N)"
                         };
-                        let ana_label = RichText::new(tr(lang, "analysis")).strong().size(13.0).color(Color32::WHITE);
-                        let ana_btn = if let Some(tex) = &self.menu_icons.analyze {
-                            egui::Button::image_and_text((tex.id(), Vec2::splat(16.0)), ana_label)
-                                .fill(if am { ACCENT } else { PANEL_BG })
-                                .stroke(Stroke::new(1.5_f32, border_col))
-                                .min_size(Vec2::new(92.0, btn_h))
-                        } else {
-                            egui::Button::new(ana_label)
-                                .fill(if am { ACCENT } else { PANEL_BG })
-                                .stroke(Stroke::new(1.5_f32, border_col))
-                                .min_size(Vec2::new(82.0, btn_h))
-                        };
+                        let nb_label = RichText::new(tr(lang, btn_key)).strong().size(13.0).color(Color32::WHITE);
+                        let nb_btn = egui::Button::new(nb_label)
+                            .fill(PANEL_BG)
+                            .stroke(Stroke::new(1.5_f32, Color32::from_gray(85)))
+                            .min_size(Vec2::new(82.0, btn_h));
                         if ui
-                            .add(ana_btn)
-                            .on_hover_text("Toggle Analysis mode (Live Engine, Best Arrow, Threat, Heatmap)")
+                            .add(nb_btn)
+                            .on_hover_text(tip)
                             .clicked()
                         {
-                            am = !am;
-                            self.set_analysis_mode(am);
+                            self.reset_workspace_modes();
+                            self.load_game(GameRecord::default());
+                            if is_analysis_board {
+                                self.set_toast("Board reset to starting position.", false);
+                            }
                         }
                     }
 
@@ -3855,27 +3859,6 @@ impl RukhApp {
                                 self.set_toast(format!("PGN copied & saved to {path}"), false);
                             } else {
                                 self.set_toast("PGN copied to clipboard.", false);
-                            }
-                        }
-                        if caps.show_new_board_in_menu {
-                            let is_analysis_board =
-                                matches!(self.workspace_mode(), WorkspaceMode::AnalysisBoard);
-                            let btn_key = if is_analysis_board { "reset_board" } else { "new_board" };
-                            let tip = if is_analysis_board {
-                                "Reset board to starting position (Ctrl+N)"
-                            } else {
-                                "Start a new board (Ctrl+N)"
-                            };
-                            if ui
-                                .add(egui::Button::new(tr(lang, btn_key)).min_size(Vec2::new(0.0, btn_h)))
-                                .on_hover_text(tip)
-                                .clicked()
-                            {
-                                self.reset_workspace_modes();
-                                self.load_game(GameRecord::default());
-                                if is_analysis_board {
-                                    self.set_toast("Board reset to starting position.", false);
-                                }
                             }
                         }
                         if ui.add(egui::Button::new(tr(lang, "flip")).min_size(Vec2::new(0.0, btn_h))).clicked() {
@@ -5279,70 +5262,136 @@ impl RukhApp {
         let grid_w = ui.available_width();
         let label_col_w = (grid_w * 0.56).max(120.0);
         let num_col_w = ((grid_w - label_col_w) * 0.5).max(36.0);
-        egui::Grid::new("review_grid")
-            .striped(true)
-            .spacing([SPACE_SM, SPACE_SM])
-            .min_col_width(num_col_w)
-            .num_columns(3)
-            .show(ui, |ui| {
-            for (class, wc, bc) in [
-                (MoveClass::Brilliant, w.brilliant, b.brilliant),
-                (MoveClass::Great, w.great, b.great),
-                (MoveClass::Best, w.best, b.best),
-                (MoveClass::Excellent, w.excellent, b.excellent),
-                (MoveClass::Good, w.good, b.good),
-                (MoveClass::Book, w.book, b.book),
-                (MoveClass::Inaccuracy, w.inaccuracy, b.inaccuracy),
-                (MoveClass::Mistake, w.mistake, b.mistake),
-                (MoveClass::Miss, w.miss, b.miss),
-                (MoveClass::Blunder, w.blunder, b.blunder),
-            ] {
-                let col = class.color();
-                let group = review_class_group(class);
-                let mut items: Vec<(usize, MoveClass, String, bool)> = Vec::new();
-                for i in 0..self.game.len().min(self.review.moves.len()) {
-                    if let Some(ev) = self.review.moves[i].as_ref() {
-                        if group.contains(&ev.class) {
-                            if let (Some(pos), Some(san)) = (self.game.positions.get(i), self.game.sans.get(i)) {
-                                let white_moved = pos.turn() == Color::White;
-                                items.push((i, ev.class, san.clone(), white_moved));
+        let primary_rows = [
+            (MoveClass::Brilliant, w.brilliant, b.brilliant),
+            (MoveClass::Great, w.great, b.great),
+            (MoveClass::Best, w.best, b.best),
+            (MoveClass::Book, w.book, b.book),
+            (MoveClass::Excellent, w.excellent, b.excellent),
+            (MoveClass::Mistake, w.mistake, b.mistake),
+            (MoveClass::Blunder, w.blunder, b.blunder),
+        ];
+        let detail_rows = [
+            (MoveClass::Good, w.good, b.good),
+            (MoveClass::Forced, w.forced, b.forced),
+            (MoveClass::Inaccuracy, w.inaccuracy, b.inaccuracy),
+            (MoveClass::Miss, w.miss, b.miss),
+        ];
+
+        let mut draw_cls_rows = |ui: &mut Ui, id_salt: &str, rows: &[(MoveClass, usize, usize)]| {
+            egui::Grid::new(id_salt)
+                .striped(true)
+                .spacing([SPACE_SM, SPACE_SM])
+                .min_col_width(num_col_w)
+                .num_columns(3)
+                .show(ui, |ui| {
+                    for &(class, wc, bc) in rows {
+                        let col = class.color();
+                        let group = review_class_group(class);
+                        let mut items: Vec<(usize, MoveClass, String, bool)> = Vec::new();
+                        for i in 0..self.game.len().min(self.review.moves.len()) {
+                            if let Some(ev) = self.review.moves[i].as_ref() {
+                                if group.contains(&ev.class) {
+                                    if let (Some(pos), Some(san)) = (self.game.positions.get(i), self.game.sans.get(i)) {
+                                        let white_moved = pos.turn() == Color::White;
+                                        items.push((i, ev.class, san.clone(), white_moved));
+                                    }
+                                }
                             }
                         }
-                    }
-                }
-                let is_expanded = self.review_expanded_class == Some(class);
-                let row = ui.allocate_ui(Vec2::new(label_col_w, 28.0), |ui| {
-                    ui.horizontal(|ui| {
-                        if let Some(tex) = self.badges.texture(class) {
-                            ui.image((tex.id(), Vec2::splat(24.0)));
+                        let is_expanded = self.review_expanded_class == Some(class);
+                        let row = ui.allocate_ui(Vec2::new(label_col_w, 28.0), |ui| {
+                            ui.horizontal(|ui| {
+                                if let Some(tex) = self.badges.texture(class) {
+                                    ui.image((tex.id(), Vec2::splat(24.0)));
+                                }
+                                ui.label(
+                                    RichText::new(class_ui_label(self.settings.language, class))
+                                        .strong()
+                                        .size(14.0)
+                                        .color(col),
+                                );
+                            });
+                        });
+                        let r = ui.interact(row.response.rect, egui::Id::new(("cls_row", class.label())), Sense::click());
+                        let cur_ply = self.ply;
+                        if r.hovered() && !items.is_empty() {
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
                         }
-                        ui.label(
-                            RichText::new(class_ui_label(self.settings.language, class))
-                                .strong()
-                                .size(14.0)
-                                .color(col),
-                        );
-                    });
-                });
-                let r = ui.interact(row.response.rect, egui::Id::new(("cls_row", class.label())), Sense::click());
-                let cur_ply = self.ply;
-                if r.hovered() && !items.is_empty() {
-                    ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
-                }
-                if r.clicked() && !items.is_empty() {
-                    if is_expanded {
-                        self.review_expanded_class = None;
-                    } else {
-                        self.review_expanded_class = Some(class);
-                        let target = items.iter().find(|it| it.0 + 1 > cur_ply).unwrap_or(&items[0]);
-                        jump = Some(target.0 + 1);
+                        if r.clicked() && !items.is_empty() {
+                            if is_expanded {
+                                self.review_expanded_class = None;
+                            } else {
+                                self.review_expanded_class = Some(class);
+                                let target = items.iter().find(|it| it.0 + 1 > cur_ply).unwrap_or(&items[0]);
+                                jump = Some(target.0 + 1);
+                            }
+                        }
+                        ui.label(RichText::new(wc.to_string()).strong().size(15.0));
+                        ui.label(RichText::new(bc.to_string()).strong().size(15.0));
+                        ui.end_row();
                     }
-                }
-                ui.label(RichText::new(wc.to_string()).strong().size(15.0));
-                ui.label(RichText::new(bc.to_string()).strong().size(15.0));
-                ui.end_row();
+                });
+        };
+
+        draw_cls_rows(ui, "review_grid_primary", &primary_rows);
+
+        ui.add_space(4.0);
+        let toggle_lbl = if self.review_details_expanded {
+            tr(self.settings.language, "review_hide_details")
+        } else {
+            tr(self.settings.language, "review_more_details")
+        };
+        let (bar_rect, bar_resp) = ui.allocate_exact_size(Vec2::new(grid_w, 26.0), Sense::click());
+        let bar_bg = if bar_resp.hovered() {
+            Color32::from_rgb(56, 54, 50)
+        } else {
+            PANEL_BG_DARK
+        };
+        let painter = ui.painter();
+        painter.rect_filled(bar_rect, CornerRadius::same(RADIUS_SM), bar_bg);
+        painter.rect_stroke(
+            bar_rect,
+            CornerRadius::same(RADIUS_SM),
+            Stroke::new(1.0_f32, Color32::from_gray(72)),
+            egui::StrokeKind::Inside,
+        );
+        let fg = if bar_resp.hovered() { Color32::WHITE } else { TEXT_DIM };
+        painter.text(
+            bar_rect.center() - Vec2::new(8.0, 0.0),
+            egui::Align2::CENTER_CENTER,
+            toggle_lbl,
+            egui::FontId::proportional(12.5),
+            fg,
+        );
+        let ac = Pos2::new(bar_rect.right() - 16.0, bar_rect.center().y);
+        let arrow_pts = if self.review_details_expanded {
+            vec![ac + Vec2::new(-5.0, 2.5), ac + Vec2::new(5.0, 2.5), ac + Vec2::new(0.0, -3.5)]
+        } else {
+            vec![ac + Vec2::new(-5.0, -2.5), ac + Vec2::new(5.0, -2.5), ac + Vec2::new(0.0, 3.5)]
+        };
+        painter.add(egui::Shape::convex_polygon(arrow_pts, fg, Stroke::NONE));
+        if bar_resp.hovered() {
+            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+        }
+        if bar_resp.clicked() {
+            self.review_details_expanded = !self.review_details_expanded;
+        }
+
+        if self.review_details_expanded {
+            ui.add_space(4.0);
+            draw_cls_rows(ui, "review_grid_details", &detail_rows);
+        } else if let Some(exp) = self.review_expanded_class {
+            if matches!(
+                exp,
+                MoveClass::Good
+                    | MoveClass::Forced
+                    | MoveClass::Inaccuracy
+                    | MoveClass::Miss
+            ) {
+                self.review_expanded_class = None;
             }
-        });
+        }
 
         if let Some(exp_cls) = self.review_expanded_class {
             let group = review_class_group(exp_cls);
@@ -5576,6 +5625,20 @@ impl RukhApp {
                                 }
                             }
                             let u = self.import_user.trim().to_string();
+                            let refresh_btn = if let Some(tex) = &self.menu_icons.refresh {
+                                egui::Button::image((tex.id(), Vec2::splat(16.0)))
+                                    .min_size(Vec2::splat(26.0))
+                            } else {
+                                egui::Button::new("R")
+                            };
+                            if ui
+                                .add_enabled(can_fetch && !u.is_empty(), refresh_btn)
+                                .on_hover_text("Refresh games")
+                                .clicked()
+                            {
+                                self.import_results.clear();
+                                trigger_fetch = Some(u.clone());
+                            }
                             if !u.is_empty() {
                                 let is_starred = self
                                     .starred_users
@@ -6293,6 +6356,76 @@ fn format_clock(secs: f32) -> String {
 }
 
 #[allow(clippy::too_many_arguments)]
+fn showcase_player_meta(name: &str) -> Option<(&'static str, u16, &'static str)> {
+    let target = name.trim();
+    if target.is_empty() {
+        return None;
+    }
+    for sg in rukh::showcase::SHOWCASE_GAMES {
+        let mut w_name = None;
+        let mut b_name = None;
+        for line in sg.pgn.lines() {
+            if let Some(rest) = line.strip_prefix("[White \"") {
+                w_name = rest.strip_suffix("\"]");
+            } else if let Some(rest) = line.strip_prefix("[Black \"") {
+                b_name = rest.strip_suffix("\"]");
+            }
+            if w_name.is_some() && b_name.is_some() {
+                break;
+            }
+        }
+        if w_name.is_some_and(|w| w.eq_ignore_ascii_case(target)) {
+            return Some((sg.white_title, sg.white_elo, sg.white_slug));
+        }
+        if b_name.is_some_and(|b| b.eq_ignore_ascii_case(target)) {
+            return Some((sg.black_title, sg.black_elo, sg.black_slug));
+        }
+    }
+    None
+}
+
+fn load_showcase_avatar_tex(
+    ctx: &egui::Context,
+    slug: &str,
+    av_sz: f32,
+) -> Option<egui::TextureHandle> {
+    let target_px = (av_sz * ctx.pixels_per_point()).round().clamp(30.0, 256.0) as u32;
+    let avatar_id = egui::Id::new(("sc_avatar", slug, target_px));
+    if let Some(cached) = ctx.data(|d| d.get_temp::<Option<egui::TextureHandle>>(avatar_id)) {
+        return cached;
+    }
+    let mut found: Option<egui::TextureHandle> = None;
+    for ext in ["png", "jpg", "jpeg", "webp"] {
+        let path = format!("assets/players/{slug}.{ext}");
+        if let Ok(bytes) = std::fs::read(&path) {
+            if let Ok(img) = image::load_from_memory(&bytes) {
+                let (w, h) = (img.width(), img.height());
+                let side = w.min(h);
+                let x = (w - side) / 2;
+                let y = (h - side) / 4;
+                let resized = img.crop_imm(x, y, side, side).resize_exact(
+                    target_px,
+                    target_px,
+                    image::imageops::FilterType::Lanczos3,
+                );
+                let rgba = resized.to_rgba8();
+                let cimg = egui::ColorImage::from_rgba_unmultiplied(
+                    [rgba.width() as usize, rgba.height() as usize],
+                    rgba.as_raw(),
+                );
+                found = Some(ctx.load_texture(
+                    format!("sc_avatar_{slug}_{target_px}"),
+                    cimg,
+                    egui::TextureOptions::LINEAR,
+                ));
+                break;
+            }
+        }
+    }
+    ctx.data_mut(|d| d.insert_temp(avatar_id, found.clone()));
+    found
+}
+
 fn draw_player_bar(
     ui: &mut Ui,
     game: &GameRecord,
@@ -6319,8 +6452,12 @@ fn draw_player_bar(
 
     ui.horizontal(|ui| {
         let name = game.player(color);
+        let sc_meta = showcase_player_meta(&name);
         let try_cc = game.source == rukh::game::GameSource::ChessCom;
-        if let Some(tex) = avatars.get(&name, try_cc) {
+        let local_tex = sc_meta.and_then(|(_, _, slug)| load_showcase_avatar_tex(ui.ctx(), slug, 30.0));
+        if let Some(tex) = local_tex {
+            ui.image((tex.id(), Vec2::splat(30.0)));
+        } else if let Some(tex) = avatars.get(&name, try_cc) {
             ui.image((tex.id(), Vec2::splat(30.0)));
         } else {
             let (r, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
@@ -6341,14 +6478,41 @@ fn draw_player_bar(
             );
         }
 
-        // Chess.com-style 2-row block: Name+(Elo) above, mini captured pieces + (+N) directly underneath.
+        // Chess.com-style 2-row block: [Title] Name+(Elo) above, mini captured pieces + (+N) directly underneath.
         let max_name_w = (ui.available_width() - 125.0).max(90.0);
         ui.vertical(|ui| {
             ui.set_max_width(max_name_w);
             ui.spacing_mut().item_spacing.y = 1.0;
             ui.horizontal(|ui| {
+                let pgn_title = game
+                    .headers
+                    .iter()
+                    .find(|(k, _)| {
+                        k.eq_ignore_ascii_case(if color == Color::White { "WhiteTitle" } else { "BlackTitle" })
+                    })
+                    .map(|(_, v)| v.as_str())
+                    .unwrap_or("");
+                let title = if !pgn_title.is_empty() {
+                    pgn_title
+                } else {
+                    sc_meta.map(|(t, _, _)| t).unwrap_or("")
+                };
+                if !title.is_empty() {
+                    let tf = egui::FontId::new(10.5, egui::FontFamily::Proportional);
+                    let galley = ui.painter().layout_no_wrap(title.to_string(), tf, Color32::WHITE);
+                    let pill_sz = Vec2::new(galley.size().x + 8.0, galley.size().y + 3.0);
+                    let (pr, _) = ui.allocate_exact_size(pill_sz, Sense::hover());
+                    ui.painter().rect_filled(pr, CornerRadius::same(RADIUS_SM), Color32::from_rgb(138, 38, 38));
+                    ui.painter().galley(
+                        Pos2::new(pr.left() + 4.0, pr.center().y - galley.size().y * 0.5),
+                        galley,
+                        Color32::WHITE,
+                    );
+                }
                 ui.add(egui::Label::new(RichText::new(&name).strong().size(13.5)).truncate());
                 if let Some(elo) = game.elo(color) {
+                    ui.label(RichText::new(format!("({elo})")).small().color(TEXT_DIM));
+                } else if let Some((_, elo, _)) = sc_meta {
                     ui.label(RichText::new(format!("({elo})")).small().color(TEXT_DIM));
                 }
             });
@@ -6456,7 +6620,7 @@ fn review_class_group(class: MoveClass) -> &'static [MoveClass] {
     match class {
         MoveClass::Brilliant => &[MoveClass::Brilliant],
         MoveClass::Great => &[MoveClass::Great],
-        MoveClass::Best => &[MoveClass::Best, MoveClass::Forced],
+        MoveClass::Best => &[MoveClass::Best],
         MoveClass::Excellent => &[MoveClass::Excellent],
         MoveClass::Good => &[MoveClass::Good],
         MoveClass::Book => &[MoveClass::Book],

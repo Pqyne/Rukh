@@ -207,6 +207,30 @@ fn pv_material_drop(
     after_pv: &[Move],
     max_plies: usize,
 ) -> Option<(i32, Option<Role>, Option<Square>)> {
+    pv_material_drop_inner(pos_after, mover, base_diff, after_pv, max_plies, false)
+}
+
+/// Variant used by Step 3 (longer-horizon PV attribution): stops before any later
+/// independent direct sacrifice initiated by `mover` (`m1`, `m3`, ...) so an earlier
+/// quiet/checking move can never steal credit for a subsequent sacrifice.
+fn pv_material_drop_causal(
+    pos_after: &Chess,
+    mover: Color,
+    base_diff: i32,
+    after_pv: &[Move],
+    max_plies: usize,
+) -> Option<(i32, Option<Role>, Option<Square>)> {
+    pv_material_drop_inner(pos_after, mover, base_diff, after_pv, max_plies, true)
+}
+
+fn pv_material_drop_inner(
+    pos_after: &Chess,
+    mover: Color,
+    base_diff: i32,
+    after_pv: &[Move],
+    max_plies: usize,
+    stop_on_mover_sacrifice: bool,
+) -> Option<(i32, Option<Role>, Option<Square>)> {
     if after_pv.is_empty() || max_plies == 0 {
         return None;
     }
@@ -232,6 +256,26 @@ fn pv_material_drop(
             break;
         }
         let is_opp = idx % 2 == 0;
+        if stop_on_mover_sacrifice && !is_opp {
+            // If `mover` initiates a fresh direct sacrifice on a later ply that the opponent
+            // actually captures on the next ply, stop before it so its material drop is
+            // attributed to that move rather than to `played`.
+            let opp_captures_moved = after_pv
+                .get(idx + 1)
+                .is_some_and(|opp_m| opp_m.capture().is_some() && opp_m.to() == m.to());
+            if opp_captures_moved && m.promotion().is_none() && m.role() != Role::King {
+                let mut next_sim = sim.clone();
+                next_sim.play_unchecked(m);
+                let m_cap = m
+                    .capture()
+                    .map(|r| PIECE_VALUE[role_index(r)])
+                    .unwrap_or(0);
+                let m_see = see_square(next_sim.board(), m.to());
+                if m_cap.saturating_add(m_see) <= -150 {
+                    break;
+                }
+            }
+        }
         let is_cap = m.capture().is_some();
         if is_opp {
             if let Some(r) = m.capture() {
@@ -825,6 +869,50 @@ fn saved_equal_or_bigger_piece(
     false
 }
 
+/// Returns true when the piece at `to` (moved by `mover`) pins an enemy Queen to the
+/// enemy King, is undefended by `mover`, and that pinned Queen can legally capture it.
+pub fn is_undefended_pin_capturable_by_queen(
+    board_after: &Board,
+    to: Square,
+    mover: Color,
+    legal_after: &[Move],
+) -> bool {
+    let Some(piece) = board_after.piece_at(to) else {
+        return false;
+    };
+    if piece.color != mover || !matches!(piece.role, Role::Rook | Role::Bishop | Role::Queen) {
+        return false;
+    }
+    let opp = mover.other();
+    let Some(enemy_king_sq) = board_after.king_of(opp) else {
+        return false;
+    };
+    let occ = board_after.occupied();
+    let defended = (board_after.attacks_to(to, mover, occ) & board_after.by_color(mover)).any();
+    if defended {
+        return false;
+    }
+    let to_bb = Bitboard::from_square(to);
+    for m in legal_after {
+        if m.to() != to || m.role() != Role::Queen {
+            continue;
+        }
+        let Some(q_sq) = m.from() else {
+            continue;
+        };
+        if q_sq == enemy_king_sq {
+            continue;
+        }
+        let occ_without_q = occ & !Bitboard::from_square(q_sq);
+        let hits_before = board_after.attacks_to(enemy_king_sq, mover, occ) & to_bb;
+        let hits_without_q = board_after.attacks_to(enemy_king_sq, mover, occ_without_q) & to_bb;
+        if hits_before.is_empty() && hits_without_q.any() {
+            return true;
+        }
+    }
+    false
+}
+
 /// Detect whether `played` truly sacrifices material net of what it just captured
 /// (e.g. taking a rook with a knight is a net gain, NOT a sacrifice; equal trades
 /// that recapture on the next ply are NOT sacrifices; promotions are not flagged
@@ -868,6 +956,7 @@ pub fn detect_sacrifice_with_moves(
     let mut best: Option<SacrificeInfo> = None;
     let mut rejected_desperado = false;
     let mut rejected_forced_defense = false;
+    let mut rejected_undefended_pin = false;
     let mut consider = |cand: SacrificeInfo| {
         if best
             .as_ref()
@@ -1036,7 +1125,16 @@ pub fn detect_sacrifice_with_moves(
                     if is_desperado {
                         rejected_desperado = true;
                     }
-                    if !negated_by_pv && !threatens_bigger_piece && !is_desperado {
+                    let undefended_pin_eaten_by_queen =
+                        is_undefended_pin_capturable_by_queen(board_after, to, mover, legal_after);
+                    if undefended_pin_eaten_by_queen {
+                        rejected_undefended_pin = true;
+                    }
+                    if !negated_by_pv
+                        && !threatens_bigger_piece
+                        && !is_desperado
+                        && !undefended_pin_eaten_by_queen
+                    {
                         // Do not count attacking/offering a piece when the only recapturers on `to`
                         // are pinned to the enemy King or Queen (relative/absolute pin).
                         let occ_after_pin = board_after.occupied();
@@ -1244,13 +1342,24 @@ pub fn detect_sacrifice_with_moves(
                 };
                 if !rejected_desperado
                     && !rejected_forced_defense
+                    && !rejected_undefended_pin
                     && !unavoidable_fork_or_check_loss
                     && !trapped_piece_captured
                     && (immediate_forcing || quiet_reply_forcing_later)
                 {
                     if let Some((drop, cap_role, cap_sq)) =
-                        pv_material_drop(pos_after, mover, base_diff, after_pv, 6)
+                        pv_material_drop_causal(pos_after, mover, base_diff, after_pv, 6)
                     {
+                        let causally_owned = cap_sq.is_some_and(|sq| {
+                            (m0.capture().is_some() && m0.to() == sq)
+                                || (board_after
+                                    .piece_at(sq)
+                                    .is_some_and(|p| p.color == mover)
+                                    && legal_after.iter().any(|lm| lm.to() == sq))
+                        });
+                        if !causally_owned {
+                            return None;
+                        }
                         let min_drop = if quiet_reply_forcing_later {
                             250
                         } else if played.role() == Role::Pawn {
@@ -1852,6 +1961,98 @@ mod tests {
         assert!(
             detect_sacrifice(&pos, &after, &mv, &pv).is_none(),
             "Ordinary pawn push d5 opening diagonal to empty king zone must NOT be pawn sacrifice"
+        );
+    }
+
+    #[test]
+    fn immortal_nxg7_with_pv_is_not_sacrifice_and_qf6_still_is() {
+        use crate::game::{GameRecord, GameSource};
+        use crate::pgn::parse_pgn;
+        use crate::showcase::SHOWCASE_GAMES;
+
+        let sg = SHOWCASE_GAMES
+            .iter()
+            .find(|g| g.title.contains("Immortal"))
+            .expect("Immortal showcase game exists");
+        let parsed = parse_pgn(sg.pgn).into_iter().next().expect("valid pgn");
+        let game = GameRecord::from_pgn(&parsed, GameSource::Pgn).expect("valid game");
+
+        // Ply 40: 21. Nxg7+ Kd8 22. Qf6+ Nxf6 23. Be7#
+        // 21. Nxg7+ takes a pawn with check; it must NOT steal 22. Qf6+'s queen sacrifice.
+        let ply = 40;
+        let pv_end = (ply + 5).min(game.moves.len());
+        let pv: Vec<Move> = game.moves[ply + 1..pv_end].to_vec();
+        let sac = detect_sacrifice(
+            &game.positions[ply],
+            &game.positions[ply + 1],
+            &game.moves[ply],
+            &pv,
+        );
+        assert!(
+            sac.is_none(),
+            "21. Nxg7+ must NOT be flagged as a sacrifice due to 22. Qf6+ later in PV: {sac:?}"
+        );
+
+        // Ply 42: 22. Qf6+ itself MUST still be detected as a Queen sacrifice.
+        let q_ply = 42;
+        let q_pv_end = (q_ply + 5).min(game.moves.len());
+        let q_pv: Vec<Move> = game.moves[q_ply + 1..q_pv_end].to_vec();
+        let q_sac = detect_sacrifice(
+            &game.positions[q_ply],
+            &game.positions[q_ply + 1],
+            &game.moves[q_ply],
+            &q_pv,
+        )
+        .expect("22. Qf6+ must be detected as queen sacrifice");
+        assert_eq!(q_sac.role, Role::Queen);
+    }
+
+    #[test]
+    fn evergreen_rxe7_does_not_steal_qxd7_queen_sacrifice() {
+        use crate::game::{GameRecord, GameSource};
+        use crate::pgn::parse_pgn;
+        use crate::showcase::SHOWCASE_GAMES;
+
+        let sg = SHOWCASE_GAMES
+            .iter()
+            .find(|g| g.title.contains("Evergreen"))
+            .expect("Evergreen showcase game exists");
+        let parsed = parse_pgn(sg.pgn).into_iter().next().expect("valid pgn");
+        let game = GameRecord::from_pgn(&parsed, GameSource::Pgn).expect("valid game");
+
+        // Ply 38: 20. Rxe7+ Nxe7 21. Qxd7+ Kxd7
+        let ply = 38;
+        let pv_end = (ply + 5).min(game.moves.len());
+        let pv: Vec<Move> = game.moves[ply + 1..pv_end].to_vec();
+        let sac = detect_sacrifice(
+            &game.positions[ply],
+            &game.positions[ply + 1],
+            &game.moves[ply],
+            &pv,
+        );
+        assert!(
+            sac.as_ref().is_none_or(|s| s.role != Role::Queen),
+            "20. Rxe7+ must NOT steal 21. Qxd7+'s queen sacrifice: {sac:?}"
+        );
+    }
+
+    #[test]
+    fn undefended_pin_capturable_by_queen_is_not_sacrifice() {
+        // White Rook moves from a1 to e1 pinning Black Queen on e5 to Black King on e8,
+        // but Re1 is undefended so Qxe1 wins the rook cleanly.
+        let pos = parse_pos("4k3/8/8/4q3/8/8/8/R6K w - - 0 1");
+        let (mv, after) = play_san(&pos, "Re1");
+        let legal_after = after.legal_moves();
+        assert!(is_undefended_pin_capturable_by_queen(
+            after.board(),
+            mv.to(),
+            Color::White,
+            &legal_after,
+        ));
+        let pv = parse_pv(&after, &["Qxe1+"]);
+        assert!(
+            detect_sacrifice(&pos, &after, &mv, &pv).is_none(),
+            "Undefended rook pinning queen to king must NOT be a sacrifice"
         );
     }
 }

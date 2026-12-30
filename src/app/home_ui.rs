@@ -671,9 +671,104 @@ impl RukhApp {
                                                     app.settings.sound_enabled = app.sound.enabled;
                                                     app.settings.save();
                                                 }
+                                                let list_id = egui::Id::new("home_classic_games_open");
+                                                let gbtn_lbl = if lang.is_ar() {
+                                                    rukh::i18n::shape_if_ar(
+                                                        lang,
+                                                        &format!("المباريات ({})", rukh::showcase::SHOWCASE_GAMES.len()),
+                                                    )
+                                                } else {
+                                                    format!("Games ({})", rukh::showcase::SHOWCASE_GAMES.len())
+                                                };
+                                                if ui
+                                                    .add(
+                                                        egui::Button::new(RichText::new(gbtn_lbl).strong().size(12.5))
+                                                            .min_size(Vec2::new(0.0, rukh::theme::BTN_SM)),
+                                                    )
+                                                    .on_hover_text("Browse all classic games (pre-analyzed)")
+                                                    .clicked()
+                                                {
+                                                    ctx.data_mut(|d| d.insert_temp(list_id, true));
+                                                }
                                             });
                                         },
                                     );
+                                    let list_id = egui::Id::new("home_classic_games_open");
+                                    let mut list_open = ctx.data(|d| d.get_temp::<bool>(list_id).unwrap_or(false));
+                                    if list_open {
+                                        let mut picked: Option<usize> = None;
+                                        let win_title = if lang.is_ar() {
+                                            rukh::i18n::shape_if_ar(lang, "المباريات الكلاسيكية المحللة مسبقا")
+                                        } else {
+                                            "Classic Games (Pre-Analyzed)".to_string()
+                                        };
+                                        egui::Window::new(win_title)
+                                            .id(egui::Id::new("classic_games_window"))
+                                            .open(&mut list_open)
+                                            .collapsible(false)
+                                            .resizable(true)
+                                            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+                                            .default_size(Vec2::new(560.0, 460.0))
+                                            .show(ctx, |ui| {
+                                                ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
+                                                    for (idx, sg) in rukh::showcase::SHOWCASE_GAMES.iter().enumerate() {
+                                                        let parsed_info = rukh::showcase::load_showcase_game(idx)
+                                                            .map(|(_, g, _)| {
+                                                                let rev = rukh::showcase::build_showcase_review(sg, &g);
+                                                                (g.len().div_ceil(2), g.result(), rev.white.accuracy, rev.black.accuracy)
+                                                            });
+                                                        let row = egui::Frame::new()
+                                                            .fill(Color32::from_rgb(32, 30, 28))
+                                                            .stroke(Stroke::new(1.0_f32, Color32::from_gray(55)))
+                                                            .corner_radius(CornerRadius::same(8))
+                                                            .inner_margin(egui::Margin::symmetric(12, 8))
+                                                            .show(ui, |ui| {
+                                                                ui.set_min_width(ui.available_width());
+                                                                ui.vertical(|ui| {
+                                                                    ui.label(RichText::new(sg.title).strong().size(14.0).color(Color32::WHITE));
+                                                                    if let Some((moves, res, wacc, bacc)) = parsed_info {
+                                                                        ui.label(
+                                                                            RichText::new(format!(
+                                                                                "{moves} moves  |  {res}  |  W {wacc:.1}%  B {bacc:.1}%"
+                                                                            ))
+                                                                            .small()
+                                                                            .color(TEXT_DIM),
+                                                                        );
+                                                                    }
+                                                                });
+                                                            })
+                                                            .response
+                                                            .interact(egui::Sense::click());
+                                                        if row.hovered() {
+                                                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                                                        }
+                                                        if row.clicked() {
+                                                            picked = Some(idx);
+                                                        }
+                                                        ui.add_space(4.0);
+                                                    }
+                                                });
+                                            });
+                                        if let Some(idx) = picked {
+                                            if let Some((_, sg, target_ply)) = rukh::showcase::load_showcase_game(idx) {
+                                                let sc_entry = &rukh::showcase::SHOWCASE_GAMES[idx];
+                                                let rev = rukh::showcase::build_showcase_review(sc_entry, &sg);
+                                                let flip_pov = target_ply % 2 == 1;
+                                                app.reset_workspace_modes();
+                                                app.load_game(sg);
+                                                app.review = rev;
+                                                app.flipped = flip_pov;
+                                                let p = target_ply.min(app.game.len());
+                                                app.ply = p;
+                                                app.tree.goto_mainline_ply(p);
+                                                app.go_to_screen(Screen::Workspace);
+                                                app.right_tab = super::RightTab::Review;
+                                                ctx.data_mut(|d| d.insert_temp(sc_idx_id, idx));
+                                            }
+                                            list_open = false;
+                                        }
+                                        ctx.data_mut(|d| d.insert_temp(list_id, list_open));
+                                    }
                                 };
 
                                 let draw_hero_actions = |ui: &mut Ui, app: &mut Self, open_recent: &mut Option<rukh::history::ReviewedGameEntry>| {

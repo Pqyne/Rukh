@@ -39,8 +39,11 @@ fn inspect_all_showcase_sacrifices_with_detect_sacrifice() {
             // static material sacrifices; verify all true sacrifices are detected.
             let is_non_capturable_tactic =
                 (sg.title.contains("Steinitz") && ply == 48) // 25. Rxh7+ (defended by Rg7)
-                    || (sg.title.contains("Adams") && ply == 42); // 22. Qg6 (h7 pinned by Rh4)
-            if !is_non_capturable_tactic && sac_with_pv.is_none() {
+                    || (sg.title.contains("Evergreen") && ply == 38) // 20. Rxe7+ (net +120 via Bxe7; real sac is 21. Qxd7+ at ply 40)
+                    || (sg.title.contains("Capablanca") && ply == 68); // 35. Kg3! (king march sacrificing c3/f4 pawns)
+            let is_declined_offer =
+                sg.title.contains("Adams") && matches!(ply, 34 | 36 | 38 | 42) && sac_no_pv.is_some();
+            if !is_non_capturable_tactic && !is_declined_offer && sac_with_pv.is_none() {
                 missed.push(format!("{} ply {} ({}) [no_pv={:?}]", sg.title, ply, san, sac_no_pv));
             }
         }
