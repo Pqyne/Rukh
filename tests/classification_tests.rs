@@ -267,8 +267,8 @@ fn positional_blunder_without_sacrifice_and_crushing_position_guard() {
     let m0 = rev.moves[0].as_ref().unwrap();
     assert_eq!(
         m0.class,
-        MoveClass::Blunder,
-        "Positional collapse dropping >= blunder_min_loss must be Blunder even without hanging a piece, got {:?} ({})",
+        MoveClass::Mistake,
+        "Positional drop without losing a piece must be Mistake (not Blunder), got {:?} ({})",
         m0.class,
         m0.reason
     );
@@ -998,8 +998,8 @@ fn low_elo_hanging_piece_blunder_is_not_hidden_by_elo_curve() {
     let ev = rev.moves[0].as_ref().unwrap();
     assert_eq!(
         ev.class,
-        MoveClass::Blunder,
-        "800-Elo +50 -> -250 outcome collapse (loss={:.1}%) must be Blunder",
+        MoveClass::Mistake,
+        "800-Elo +50 -> -250 drop without losing a piece (loss={:.1}%) must be Mistake",
         ev.win_loss
     );
 }

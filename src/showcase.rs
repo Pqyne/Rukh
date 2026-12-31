@@ -307,6 +307,95 @@ pub const SHOWCASE_GAMES: &[ShowcaseGame] = &[
         black_elo: 2550,
         black_slug: "torre",
     },
+    ShowcaseGame {
+        title: "Torre vs Lasker (1925) — The Windmill",
+        pgn: r#"[Event "Moscow"]
+[White "Carlos Torre Repetto"]
+[Black "Emanuel Lasker"]
+[Result "1-0"]
+
+1. d4 Nf6 2. Nf3 e6 3. Bg5 c5 4. e3 cxd4 5. exd4 Be7 6. Nbd2 d6 7. c3 Nbd7
+8. Bd3 b6 9. Nc4 Bb7 10. Qe2 Qc7 11. O-O O-O 12. Rfe1 Rfe8 13. Rad1 Nf8
+14. Bc1 Nd5 15. Ng5 b5 16. Na3 b4 17. cxb4 Nxb4 18. Qh5 Bxg5 19. Bxg5 Nxd3
+20. Rxd3 Qa5 21. b4 Qf5 22. Rg3 h6 23. Nc4 Qd5 24. Ne3 Qb5 25. Bf6 Qxh5
+26. Rxg7+ Kh8 27. Rxf7+ Kg8 28. Rg7+ Kh8 29. Rxb7+ Kg8 30. Rg7+ Kh8
+31. Rg5+ Kh7 32. Rxh5 Kg6 33. Rh3 Kxf6 34. Rxh6+ Kg5 35. Rh3 Reb8
+36. Rg3+ Kf6 37. Rf3+ Kg6 38. a3 a5 39. bxa5 Rxa5 40. Nc4 Rd5
+41. Rf4 Nd7 42. Rxe6+ Kg5 43. g3 1-0"#,
+        brilliant_ply: 48, // 25. Bf6!!
+        extra_brilliant_plies: &[],
+        white_title: "GM",
+        white_elo: 2550,
+        white_slug: "torre",
+        black_title: "GM",
+        black_elo: 2720,
+        black_slug: "lasker",
+    },
+    ShowcaseGame {
+        title: "Morphy vs Anderssen (1858) — Paris",
+        pgn: r#"[Event "Paris Match"]
+[White "Paul Morphy"]
+[Black "Adolf Anderssen"]
+[Result "1-0"]
+
+1. e4 c5 2. Nf3 Nc6 3. d4 cxd4 4. Nxd4 e6 5. Nb5 d6 6. Bf4 e5 7. Be3 f5
+8. N1c3 f4 9. Nd5 fxe3 10. Nbc7+ Kf7 11. Qf3+ Nf6 12. Bc4 Nd4 13. Nxf6+ d5
+14. Bxd5+ Kg6 15. Qh5+ Kxf6 16. fxe3 Nxc2+ 17. Ke2 1-0"#,
+        brilliant_ply: 16, // 9. Nd5!!
+        extra_brilliant_plies: &[],
+        white_title: "GM",
+        white_elo: 2680,
+        white_slug: "morphy",
+        black_title: "GM",
+        black_elo: 2600,
+        black_slug: "anderssen",
+    },
+    ShowcaseGame {
+        title: "Capablanca vs Marshall (1918)",
+        pgn: r#"[Event "New York Manhattan CC"]
+[White "Jose Raul Capablanca"]
+[Black "Frank Marshall"]
+[Result "1-0"]
+
+1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 O-O
+8. c3 d5 9. exd5 Nxd5 10. Nxe5 Nxe5 11. Rxe5 Nf6 12. Re1 Bd6 13. h3 Ng4
+14. Qf3 Qh4 15. d4 Nxf2 16. Re2 Bg4 17. hxg4 Bh2+ 18. Kf1 Bg3 19. Rxf2 Qh1+
+20. Ke2 Bxf2 21. Bd2 Bh4 22. Qh3 Rae8+ 23. Kd3 Qf1+ 24. Kc2 Bf2 25. Qf3 Qg1
+26. Bd5 c5 27. dxc5 Bxc5 28. b4 Bd6 29. a4 a5 30. axb5 axb4 31. Ra6 bxc3
+32. Nxc3 Bb4 33. b6 Bxc3 34. Bxc3 h6 35. b7 Re3 36. Bxf7+ 1-0"#,
+        brilliant_ply: 29, // 15... Nxf2!!
+        extra_brilliant_plies: &[31], // 16... Bg4!
+        white_title: "GM",
+        white_elo: 2725,
+        white_slug: "capablanca",
+        black_title: "GM",
+        black_elo: 2560,
+        black_slug: "marshall",
+    },
+    ShowcaseGame {
+        title: "Rubinstein vs Lasker (1909)",
+        pgn: r#"[Event "St. Petersburg"]
+[White "Akiba Rubinstein"]
+[Black "Emanuel Lasker"]
+[Result "1-0"]
+
+1. d4 d5 2. Nf3 Nf6 3. c4 e6 4. Bg5 c5 5. cxd5 exd5 6. Nc3 cxd4
+7. Nxd4 Nc6 8. e3 Be7 9. Bb5 Bd7 10. Bxf6 Bxf6 11. Nxd5 Bxd4
+12. exd4 Qg5 13. Bxc6 Bxc6 14. Ne3 O-O-O 15. O-O Rhe8 16. Rc1
+Rxe3 17. Rxc6+ bxc6 18. Qc1 Rxd4 19. fxe3 Rd7 20. Qxc6+ Kd8
+21. Rf4 f5 22. Qc5 Qe7 23. Qxe7+ Kxe7 24. Rxf5 Rd1+ 25. Kf2
+Rd2+ 26. Kf3 Rxb2 27. Ra5 Rb7 28. Ra6 Kf8 29. e4 Rc7 30. h4
+Kf7 31. g4 Kf8 32. Kf4 Ke7 33. h5 h6 34. Kf5 Kf7 35. e5 Rb7
+36. Rd6 Ke7 37. Ra6 Kf7 38. Rd6 Kf8 39. Rc6 Kf7 40. a3 1-0"#,
+        brilliant_ply: 32, // 17. Rxc6+!
+        extra_brilliant_plies: &[31], // 16... Rxe3!
+        white_title: "GM",
+        white_elo: 2630,
+        white_slug: "rubinstein",
+        black_title: "GM",
+        black_elo: 2720,
+        black_slug: "lasker",
+    },
 ];
 
 pub fn is_showcase_brilliant(entry: &ShowcaseGame, ply_idx: usize) -> bool {

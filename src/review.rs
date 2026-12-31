@@ -1441,7 +1441,9 @@ pub fn classify_move_with_config(
         );
     }
 
-    // 8c. Blunder — piece-hanging blunder (exclude pawn sacrifices)
+    // 8c. Blunder — piece-hanging blunder (direct, indirect, or PV loss of a piece; exclude pawns).
+    //     Pure eval drops without losing a piece, allowing mate, blowing mate, or stalemating
+    //     never trigger Blunder; they fall through to Miss / Inaccuracy / Mistake.
     let sac_blunder_loss = (effective_blunder_loss * 0.88).max(cfg.inaccuracy_max_loss + 4.0);
     if ctx.is_piece_sac
         && ctx.sacrifice_role != Some(Role::Pawn)
@@ -1452,17 +1454,6 @@ pub fn classify_move_with_config(
         return (
             MoveClass::Blunder,
             format!("Blunder losing material (win% drop {:.0}%); best was {best_san}", ctx.loss),
-        );
-    }
-
-    // 8d. Blunder — objective outcome collapse without hanging a piece
-    //     (e.g., pawn blunder, endgame opposition error, or positional catastrophe).
-    //     Missed forced mates that still leave a better position (`win_after > 55.0`)
-    //     are classified as `Miss` below rather than `Blunder`.
-    if !ctx.missed_mate && ctx.loss >= effective_blunder_loss {
-        return (
-            MoveClass::Blunder,
-            format!("Blunder (win% drop {:.0}%); best was {best_san}", ctx.loss),
         );
     }
 
@@ -1623,13 +1614,13 @@ mod tests {
         c.allows_mate = true;
         assert_eq!(classify_move(&c, "d4").0, MoveClass::Blunder);
 
-        // 8b. Massive positional drop (26% loss) without hanging a piece -> Blunder (unbiased outcome loss)
+        // 8b. Large eval drop (26% loss) without losing a piece -> Mistake (Blunder requires piece loss or mate/stalemate)
         let mut c = base_ctx();
         c.win_before = 55.0;
         c.win_after = 29.0;
         c.loss = 26.0;
         c.has_sacrifice = false;
-        assert_eq!(classify_move(&c, "c5").0, MoveClass::Blunder);
+        assert_eq!(classify_move(&c, "c5").0, MoveClass::Mistake);
 
         // 8b2. Missed capture/tactic exceeding inaccuracy_max_loss -> Miss
         let mut c = base_ctx();
@@ -1902,7 +1893,7 @@ mod tests {
         assert_eq!(classify_move_with_config(&c, "Nf3", &ClassificationConfig::lichess()).0, MoveClass::Good);
         c.loss = 15.5;
         c.win_after = c.win_before - c.loss;
-        assert_eq!(classify_move_with_config(&c, "Nf3", &ClassificationConfig::lichess()).0, MoveClass::Blunder);
+        assert_eq!(classify_move_with_config(&c, "Nf3", &ClassificationConfig::lichess()).0, MoveClass::Mistake);
         assert_eq!(classify_move_with_config(&c, "Nf3", &ClassificationConfig::default()).0, MoveClass::Mistake);
         c.is_piece_sac = true;
         c.sacrifice_role = Some(Role::Knight);
@@ -1922,11 +1913,16 @@ mod tests {
             c.sharpness = 10.0;
             assert_eq!(classify_move(&c, "Nxf7+").0, MoveClass::Brilliant, "elo={elo}");
 
-            c.is_piece_sac = false;
+            c.is_piece_sac = true;
+            c.sacrifice_role = Some(Role::Knight);
             c.is_best_move = false;
             c.loss = 20.0;
             c.win_after = 35.0;
             assert_eq!(classify_move(&c, "Nxf7+").0, MoveClass::Blunder, "elo={elo}");
+
+            c.is_piece_sac = false;
+            c.sacrifice_role = None;
+            assert_eq!(classify_move(&c, "Nxf7+").0, MoveClass::Mistake, "elo={elo}");
         }
     }
 
@@ -2500,5 +2496,49 @@ mod tests {
         let (cls, reason) = classify_move(&c, "Rd2");
         assert_eq!(cls, MoveClass::Blunder);
         assert!(reason.to_lowercase().contains("undefended pin"), "got: {reason}");
+    }
+
+    #[test]
+    fn missing_winning_tactic_to_equality_is_miss_not_blunder() {
+        let mut c = base_ctx();
+        c.is_best_move = false;
+        c.win_before = 78.0;
+        c.win_after = 52.0; // +0.19 — equal, not losing
+        c.loss = 26.0; // >= blunder_min_loss
+        c.opp_favored_after = false;
+        c.best_move_wins_material_or_tactic = true;
+        let (cls, reason) = classify_move(&c, "Bxa6");
+        assert_eq!(cls, MoveClass::Miss, "got {cls:?}: {reason}");
+        assert!(reason.contains("Missed tactical/material chance"), "got: {reason}");
+    }
+
+    #[test]
+    fn missing_opponent_error_to_equality_is_miss_not_blunder() {
+        let mut c = base_ctx();
+        c.is_best_move = false;
+        c.win_before = 75.0;
+        c.win_after = 50.0;
+        c.loss = 25.0;
+        c.opp_favored_after = false;
+        c.prev_was_bad = true;
+        c.prev_loss = 20.0;
+        let (cls, reason) = classify_move(&c, "Bxa6");
+        assert_eq!(cls, MoveClass::Miss, "got {cls:?}: {reason}");
+        assert!(reason.contains("Missed opponent error"), "got: {reason}");
+    }
+
+    #[test]
+    fn non_hanging_drop_to_equality_is_mistake_not_blunder() {
+        // Matches Ba6 (-0.29 after, best h4) where White is not losing and did not hang a piece.
+        let mut c = base_ctx();
+        c.is_best_move = false;
+        c.is_piece_sac = false;
+        c.win_before = 68.0;
+        c.win_after = 47.0;
+        c.loss = 21.0;
+        c.opp_favored_after = false;
+        c.best_move_wins_material_or_tactic = false;
+        let (cls, reason) = classify_move(&c, "h4");
+        assert_eq!(cls, MoveClass::Mistake, "got {cls:?}: {reason}");
     }
 }

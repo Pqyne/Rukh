@@ -123,6 +123,17 @@ fn least_valuable_attacker_legal(
     target_sq: Square,
     occ: Bitboard,
 ) -> Option<(Square, Role)> {
+    least_valuable_attacker_inner(board, attackers, color, target_sq, occ, false)
+}
+
+fn least_valuable_attacker_inner(
+    board: &Board,
+    attackers: Bitboard,
+    color: Color,
+    target_sq: Square,
+    occ: Bitboard,
+    skip_queen_pins: bool,
+) -> Option<(Square, Role)> {
     let side = board.by_color(color) & attackers;
     if side.is_empty() {
         return None;
@@ -130,7 +141,12 @@ fn least_valuable_attacker_legal(
     for role in ORDER {
         let bb = side & board.by_role(role);
         for sq in bb {
-            if !is_pinned_to_king(board, sq, target_sq, color, occ) {
+            let pinned = if skip_queen_pins {
+                is_pinned_to_king_or_queen(board, sq, target_sq, color, occ)
+            } else {
+                is_pinned_to_king(board, sq, target_sq, color, occ)
+            };
+            if !pinned {
                 return Some((sq, role));
             }
         }
@@ -141,6 +157,17 @@ fn least_valuable_attacker_legal(
 /// Static Exchange Evaluation on `sq` from the perspective of the piece currently
 /// standing on `sq` (negative means the piece owner loses material if the opponent captures).
 pub fn see_square(board: &Board, sq: Square) -> i32 {
+    see_square_inner(board, sq, false)
+}
+
+/// Variant of [`see_square`] that skips attackers pinned to their own King or Queen,
+/// used for sacrifice detection so pins like `Rad1` pinning `d4` to `Qd8` do not make
+/// an equal-trade piece (`Nc3`) look like a hanging sacrifice.
+fn see_square_no_kq_pins(board: &Board, sq: Square) -> i32 {
+    see_square_inner(board, sq, true)
+}
+
+fn see_square_inner(board: &Board, sq: Square, skip_queen_pins: bool) -> i32 {
     let Some(target) = board.piece_at(sq) else {
         return 0;
     };
@@ -155,7 +182,10 @@ pub fn see_square(board: &Board, sq: Square) -> i32 {
 
     loop {
         let attackers = board.attacks_to(sq, side, occ) & occ;
-        let Some((from_sq, role)) = least_valuable_attacker_legal(board, attackers, side, sq, occ) else {
+        let skip = skip_queen_pins && d == 0;
+        let Some((from_sq, role)) =
+            least_valuable_attacker_inner(board, attackers, side, sq, occ, skip)
+        else {
             break;
         };
         if role == Role::King {
@@ -1170,6 +1200,7 @@ pub fn detect_sacrifice_with_moves(
 
     // 2. Indirect / ignored-attack sacrifice: another major/minor piece of ours
     //    is left en prise (`see_after <= -250`) and net material stays dropped `>= 150`.
+    let moved_val_for_escape = PIECE_VALUE[role_index(played.role())];
     let moved_escaped_threat = if let Some(from_sq) = played.from() {
         let see_from_before = see_square(board_before, from_sq);
         let see_to_after = see_square(board_after, to);
@@ -1190,7 +1221,7 @@ pub fn detect_sacrifice_with_moves(
         if !legal_after.iter().any(|m| m.to() == sq) {
             continue;
         }
-        let see_after = see_square(board_after, sq);
+        let see_after = see_square_no_kq_pins(board_after, sq);
         if see_after > -250 {
             continue;
         }
@@ -1210,9 +1241,12 @@ pub fn detect_sacrifice_with_moves(
             .filter(|bp| bp.color == mover)
             .map(|_| see_square(board_before, sq))
             .unwrap_or(0);
-        let newly_hung = !moved_escaped_threat && see_after < see_before - 100;
+        // Escaping an attack on a smaller piece (e.g. Torre's `25. Bf6!!` uncovering `Qh5`)
+        // must not hide a real indirect sacrifice of a much bigger piece.
+        let escaped_equal_or_bigger = moved_escaped_threat && sq_val <= moved_val_for_escape + 200;
+        let newly_hung = !escaped_equal_or_bigger && see_after < see_before - 100;
         let ignored_attack = !pos_before.is_check()
-            && !moved_escaped_threat
+            && !escaped_equal_or_bigger
             && (see_before > -200 || piece_has_safe_escape_in(pos_before, sq, legal_before));
         if !newly_hung && !ignored_attack {
             continue;
@@ -2053,6 +2087,25 @@ mod tests {
         assert!(
             detect_sacrifice(&pos, &after, &mv, &pv).is_none(),
             "Undefended rook pinning queen to king must NOT be a sacrifice"
+        );
+    }
+
+    #[test]
+    fn rad1_pinning_d4_pawn_to_queen_does_not_flag_nc3_as_sacrifice() {
+        // White Rad1 pins Black's d4 pawn to Black's Queen on d8, so Nc3 is NOT
+        // hanging to dxc3 (only equal trade Bxc3 bxc3 remains).
+        let pos = parse_pos("rnbq1rk1/pp3pp1/4p2p/4P3/1bBp4/2N2N2/PP2QPPP/R4RK1 w - - 0 1");
+        let (mv, after) = play_san(&pos, "Rad1");
+        let pv_declined = parse_pv(&after, &["Bxc3", "bxc3"]);
+        let sac = detect_sacrifice(&pos, &after, &mv, &pv_declined);
+        assert!(
+            sac.is_none(),
+            "Rad1 pinning d4 to Qd8 must NOT be detected as a sacrifice, got {sac:?}"
+        );
+        let sac_no_pv = detect_sacrifice(&pos, &after, &mv, &[]);
+        assert!(
+            sac_no_pv.is_none(),
+            "Rad1 pinning d4 to Qd8 must NOT be detected as a sacrifice without PV, got {sac_no_pv:?}"
         );
     }
 }
